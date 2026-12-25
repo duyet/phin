@@ -159,6 +159,8 @@ final class Stage {
     var idle: CGFloat = 0
     var grains: [Droplet] = []
     var needsMore: Bool = false
+    /// The coffee has reached the mark.
+    var heaped: Bool = false
 
     // Kettle and water
     var kettleX: CGFloat = 280
@@ -364,6 +366,10 @@ final class Stage {
             self.session.addGrounds(Double(self.scoopFlow * dt * 0.42))
             self.idle = 0
             self.needsMore = false
+            if !self.heaped && self.session.grounds >= goal - 0.03 {
+                self.heaped = true
+                self.cues.append(.reached)
+            }
             for _ in 0..<3 {
                 if rnd(0, 1) < self.scoopFlow * dt * 60 {
                     self.grains.append(Droplet(x: self.scoopX - 6 + rnd(-6, 9), y: self.scoopY + rnd(-4, 6), vx: rnd(-26, 10), vy: rnd(20, 60), r: rnd(0.8, 2), age: 0))

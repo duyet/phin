@@ -36,7 +36,7 @@ struct RootView: View {
         .statusBarHidden(model.isClean)
         .persistentSystemOverlays(model.isClean ? .hidden : .automatic)
         .onChange(of: reduceMotion, initial: true) { model.reduceMotion = reduceMotion }
-        .onChange(of: scenePhase) {
+        .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { model.resume() } else { model.pause() }
         }
     }

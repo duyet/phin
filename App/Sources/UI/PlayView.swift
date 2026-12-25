@@ -199,7 +199,7 @@ private struct StagePicture: View {
         let frame = art.frame
         let prints = art.prints
         let guides = !model.isClean
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 60)) { timeline in
             // Capturing the date redraws the canvas on every frame.
             let date = timeline.date
             Canvas(opaque: true) { context, _ in
