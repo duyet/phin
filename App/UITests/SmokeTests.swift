@@ -114,11 +114,17 @@ final class SmokeTests: XCTestCase {
         picture("vi-2-menu")
         app.buttons["next-order"].tap()
         XCTAssertTrue(stage.waitForExistence(timeout: 20))
-        waitUntil("giọt", seconds: 60)
-        picture("vi-3-drip")
+        pause(2)
+        picture("vi-3-scoop")
+        waitUntil("Rót", seconds: 30)
+        pause(1.5)
+        picture("vi-4-pour")
+        waitUntil("Chạm khi giọt", seconds: 40)
+        pause(2)
+        picture("vi-5-drip")
         XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 90))
         pause(1)
-        picture("vi-4-served")
+        picture("vi-6-served")
     }
 
     // MARK: Helpers
