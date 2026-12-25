@@ -11,6 +11,7 @@ public struct Score: Equatable, Sendable {
     public let bloom: Double
     public let water: Double
     public let recipe: Double
+    public let fullAroma: Bool
 
     public init(_ session: BrewSession) {
         grounds = Score.closeness(session.grounds, to: session.groundsGoal, free: 0.07, zero: 0.35)
@@ -23,6 +24,8 @@ public struct Score: Equatable, Sendable {
 
         let level = Score.closeness(session.water, to: 1, free: 0.07, zero: 0.35)
         water = session.spill > 0 ? min(level, 0.2) : level
+
+        fullAroma = session.fullAroma
 
         let wrong = session.added.filter { !session.belongs($0) }.count
         let missing = session.missing.count
@@ -38,6 +41,11 @@ public struct Score: Equatable, Sendable {
         if total >= 0.85 { return 3 }
         if total >= 0.6 { return 2 }
         return 1
+    }
+
+    /// The rare gold seal: a cup made almost perfectly, with its full aroma.
+    public var isSealed: Bool {
+        return total >= 0.97 && fullAroma
     }
 
     /// The part with the most room to improve, or `nil` when the cup was near perfect.

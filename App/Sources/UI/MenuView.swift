@@ -20,6 +20,7 @@ struct MenuView: View {
                     header.frame(width: column)
                     nextOrder(width: width, column: column)
                     VStack(spacing: 0) {
+                        today
                         modePicker
                         drinks(columns: column > 600 ? 4 : 2)
                         ownDrink
@@ -44,7 +45,7 @@ struct MenuView: View {
                 Text("Phin")
                     .typeset(.bold, 58)
                     .accessibilityAddTraits(.isHeader)
-                Text("Slow coffee, one drop at a time")
+                Text(model.progress.isComplete ? "Every drink, every star" : "Slow coffee, one drop at a time")
                     .typeset(.italic, 17)
             }
             Spacer()
@@ -73,6 +74,7 @@ struct MenuView: View {
             Spacer(minLength: 14)
             Button("Make it") { model.start(drink) }
                 .buttonStyle(BlockButtonStyle())
+                .disabled(!art.isReady)
                 .accessibilityIdentifier("next-order")
                 .accessibilityLabel("Make \(drink.name)")
                 .frame(width: 164 * typeScale)
@@ -92,8 +94,10 @@ struct MenuView: View {
                         .frame(width: box.width * typeScale, height: box.height * typeScale)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .offset(x: axis + box.minX * typeScale, y: 12 * typeScale)
+                        .transition(.opacity)
                 }
             }
+            .animation(.easeOut(duration: 0.4), value: art.heroes.isEmpty)
             .frame(width: width, alignment: .leading)
             .clipped()
             .accessibilityHidden(true)
@@ -101,6 +105,60 @@ struct MenuView: View {
         .overlay(alignment: .top) { Rule() }
         .overlay(alignment: .bottom) { Rule() }
         .task(id: drink.id) { art.makeHero(for: drink) }
+    }
+
+    /// The cup of the day and whoever is at the door. Both wait until the player knows the way.
+    @ViewBuilder
+    private var today: some View {
+        let day = model.today
+        if let drink = model.progress.cupOfTheDay(day) {
+            let done = model.progress.days.contains(day)
+            errand(
+                title: "Cup of the day",
+                name: done ? "Stamped for today" : drink.name,
+                words: stampWords,
+                button: done ? nil : "Make it",
+                id: "daily"
+            ) { model.start(drink) }
+        }
+        if let visit = model.progress.visitor {
+            errand(
+                title: "\(visit.regular.name) is at the door",
+                name: visit.drink.name,
+                words: "“\(visit.regular.asks)”",
+                button: "Serve",
+                id: "visitor"
+            ) { model.start(visit.drink, for: visit.regular) }
+        }
+    }
+
+    private var stampWords: String {
+        let count = model.progress.days.count
+        if count == 0 { return "Make it for a stamp." }
+        return count == 1 ? "1 stamp so far" : "\(count) stamps so far"
+    }
+
+    private func errand(title: String, name: String, words: String, button: String?, id: String, action: @escaping () -> Void) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).typeset(.italic, 16)
+                Text(name).typeset(.bold, 22).minimumScaleFactor(0.7).lineLimit(1)
+                Text(words).typeset(.regular, 16).foregroundStyle(Theme.soft)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let button {
+                Button(button, action: action)
+                    .buttonStyle(BlockButtonStyle(solid: false))
+                    .disabled(!art.isReady)
+                    .accessibilityIdentifier(id)
+                    .accessibilityLabel("\(button): \(name)")
+                    .frame(width: 112 * typeScale)
+            } else {
+                GoldSeal(radius: 15).accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Rule() }
     }
 
     private var modePicker: some View {
@@ -138,9 +196,10 @@ struct MenuView: View {
                     drink: drink,
                     portrait: art.portraits[drink.id],
                     isUnlocked: model.progress.isUnlocked(drink),
-                    stars: model.progress.bestStars(for: drink)
+                    stars: model.progress.bestStars(for: drink),
+                    isSealed: model.progress.hasSeal(drink)
                 ) {
-                    model.start(drink)
+                    if art.isReady { model.start(drink) }
                 }
                 .overlay(alignment: .top) { Rule() }
                 .overlay(alignment: .leading) {
@@ -166,6 +225,7 @@ struct MenuView: View {
                 .typeset(.regular, 16)
             Button("Start a cup") { model.start(nil) }
                 .buttonStyle(BlockButtonStyle(solid: false))
+                .disabled(!art.isReady)
                 .accessibilityIdentifier("own-drink")
                 .frame(maxWidth: 360 * typeScale)
                 .padding(.top, 10)
@@ -180,6 +240,7 @@ private struct DrinkCell: View {
     let portrait: Image?
     let isUnlocked: Bool
     let stars: Int
+    let isSealed: Bool
     let action: () -> Void
 
     var body: some View {
@@ -198,6 +259,9 @@ private struct DrinkCell: View {
             }
             .padding(.bottom, 16)
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if isSealed { GoldSeal().padding(10) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -205,7 +269,7 @@ private struct DrinkCell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(drink.name), \(drink.english)")
-        .accessibilityValue(isUnlocked ? "\(stars) of 3 stars" : "Locked. Make the drink before it to open it.")
+        .accessibilityValue(isUnlocked ? "\(stars) of 3 stars\(isSealed ? ", gold seal" : "")" : "Locked. Make the drink before it to open it.")
         .accessibilityAction { if isUnlocked { action() } }
     }
 
@@ -218,6 +282,7 @@ private struct DrinkCell: View {
             if isUnlocked {
                 if let portrait {
                     portrait.resizable().frame(width: width * typeScale, height: height * typeScale)
+                        .transition(.opacity)
                 }
             } else {
                 Engraved(width: width, height: height, size: size) { ink in
@@ -228,6 +293,8 @@ private struct DrinkCell: View {
                 Engraved(width: 40, height: 40, draw: etchLock)
             }
         }
+        .frame(width: width * typeScale, height: height * typeScale)
+        .animation(.easeOut(duration: 0.4), value: portrait == nil)
         .padding(.top, 2)
         .background(alignment: .leading) {
             if isUnlocked {

@@ -38,6 +38,7 @@ final class Haptics {
     func play(_ cue: Cue) {
         switch cue {
         case .drop: tap(0.35, sharpness: 0.3)
+        case .caught: tap(0.75, sharpness: 0.7)
         case .metal: tap(0.9, sharpness: 0.8)
         case .metalSoft: tap(0.45, sharpness: 0.6)
         case .reached: tap(0.7, sharpness: 0.5)

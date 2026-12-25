@@ -19,6 +19,12 @@ final class GameModel {
         var stars: Int?
         var comment: String
         var unlocked: Drink?
+        /// This cup earned the last star on the menu.
+        var completes: Bool
+        /// The first gold seal for this drink.
+        var sealed: Bool
+        /// This cup was the cup of the day.
+        var stamped: Bool
     }
 
     private enum Key {
@@ -62,6 +68,8 @@ final class GameModel {
     private(set) var result: Result?
     private(set) var showsResult = false
     var isClean = false
+    /// Who the cup is for, when a regular ordered it.
+    private(set) var regular: Regular?
 
     var reduceMotion = false {
         didSet { stage?.calm = reduceMotion }
@@ -72,6 +80,8 @@ final class GameModel {
     @ObservationIgnored private let autoplay = CommandLine.arguments.contains("-autoplay")
     #endif
 
+    /// When a jar that is not in the order last went in, on the clock of the stage.
+    @ObservationIgnored private var strayAt: CGFloat = -9
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let clock = FrameClock()
     @ObservationIgnored private let sounds = SoundPlayer()
@@ -111,6 +121,13 @@ final class GameModel {
 
     // MARK: Cups
 
+    /// Whole days on the player's own calendar.
+    var today: Int {
+        let calendar = Calendar.current
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: .now)).day ?? 0
+    }
+
     var drink: Drink? { stage?.session.drink }
     var isOwnDrink: Bool { stage != nil && drink == nil }
     var isScored: Bool { mode == .cafe && drink != nil }
@@ -120,24 +137,34 @@ final class GameModel {
     }
 
     /// Starts a cup. Pass `nil` to make a drink of your own.
-    func start(_ drink: Drink?) {
+    func start(_ drink: Drink?, for regular: Regular? = nil) {
         if let drink, !progress.isUnlocked(drink) { return }
         let stage = Stage(session: BrewSession(drink: drink))
         stage.calm = reduceMotion
         self.stage = stage
+        self.regular = regular
         step = .scoop
         added = []
         canAdd = false
         result = nil
         showsResult = false
+        strayAt = -9
         hint = currentHint(stage)
         sounds.start()
         haptics.start()
         clock.start()
     }
 
-    func again() { start(drink) }
-    func nextOrder() { start(progress.nextDrink) }
+    func again() { start(drink, for: regular) }
+
+    /// Every third cup is for a regular, if one is waiting.
+    func nextOrder() {
+        if progress.cups % 3 == 0, let visit = progress.visitor {
+            start(visit.drink, for: visit.regular)
+        } else {
+            start(progress.nextDrink)
+        }
+    }
 
     func leave() {
         clock.stop()
@@ -152,6 +179,7 @@ final class GameModel {
     func add(_ ingredient: Ingredient) {
         guard let stage, stage.add(ingredient) else { return }
         added.insert(ingredient)
+        if !stage.session.belongs(ingredient) { strayAt = stage.clock }
         sounds.tap()
         haptics.tap(0.5)
     }
@@ -190,7 +218,7 @@ final class GameModel {
         let cues = stage.cues
         stage.cues.removeAll()
         for cue in cues {
-            sounds.play(cue, fullness: stage.session.dripped)
+            sounds.play(cue, fullness: stage.session.dripped, combo: stage.combo)
             haptics.play(cue)
         }
         sounds.setLoops(
@@ -211,7 +239,7 @@ final class GameModel {
         if hint != text { hint = text }
         if step == .served, !showsResult, stage.stepTime > 1.4 {
             showsResult = true
-            sounds.playResult(stars: result?.stars ?? 0, unlocked: result?.unlocked != nil)
+            sounds.playResult(stars: result?.stars ?? 0, unlocked: result?.unlocked != nil || result?.completes == true || result?.sealed == true)
         }
     }
 
@@ -231,12 +259,26 @@ final class GameModel {
     private func finish(_ stage: Stage) {
         let session = stage.session
         let score = isScored ? Score(session) : nil
-        let unlocked = progress.record(session.drink, stars: score?.stars)
+        let wasComplete = progress.isComplete
+        let hadSeal = session.drink.map { progress.hasSeal($0) } ?? false
+        let hadThree = session.drink.map { progress.bestStars(for: $0) == 3 } ?? false
+        let stamped = session.drink.map { progress.stamp(today, for: $0) } ?? false
+        let sealed = score?.isSealed ?? false
+        let unlocked = progress.record(session.drink, stars: score?.stars, sealed: sealed)
+        var words = comment(session, score)
+        if let regular, score.map({ $0.stars >= 2 }) ?? true, progress.visitor?.regular == regular {
+            words = progress.welcome(regular)
+        } else if let score, score.weakest == nil, hadThree, !hadSeal, !sealed {
+            words = "Catch \(BrewSession.aromaGoal) drops in a row in a perfect cup for a gold seal."
+        }
         if let data = progress.encoded() { defaults.set(data, forKey: Key.progress) }
         result = Result(
             stars: score?.stars,
-            comment: comment(session, score),
-            unlocked: unlocked
+            comment: words,
+            unlocked: unlocked,
+            completes: progress.isComplete && !wasComplete,
+            sealed: sealed && !hadSeal,
+            stamped: stamped
         )
     }
 
@@ -258,9 +300,12 @@ final class GameModel {
             if session.water >= 0.93 { return stage.pressing ? "Stop there" : "Tap the lid" }
             return "Pour up to the line"
         case .drip:
-            return stage.session.dripped > 0.2 ? "Hold to hurry it along" : "Now, wait"
+            if session.fullAroma, stage.combo > 0 { return "Full aroma. \(stage.combo) in a row" }
+            if stage.combo > 1 { return "\(stage.combo) in a row" }
+            return session.dripped > 0.2 ? "Tap as each drop lands, or hold to hurry" : "Now, wait"
         case .add:
             if session.drink == nil { return "Add anything you like" }
+            if stage.clock - strayAt < 2 { return "Not in this order, but go on" }
             let missing = session.missing.map { $0.name.lowercased() }
             return missing.isEmpty ? "Lovely" : "Add " + missing.formatted(.list(type: .and))
         case .stir:

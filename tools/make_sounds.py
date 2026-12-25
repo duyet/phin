@@ -176,6 +176,12 @@ def pluck(f, length, bright):
     return np.interp(at, np.arange(len(string)), string) * np.clip(seconds(length) / 0.002, 0, 1)
 
 
+def notes():
+    """The tune played by caught drops: one plucked string for each note."""
+    for i, f in enumerate([466, 523, 587, 698, 784, 932], 1):
+        save(f"note{i}", room(pluck(f, 1.1, 0.9), 0.35), 0.6)
+
+
 def music():
     """A slow tune for plucked strings on five notes: G, B flat, C, D and F.
 
@@ -242,4 +248,5 @@ if __name__ == "__main__":
     loops()
     results()
     music()
+    notes()
     print("\n".join(sorted(p.name for p in OUT.glob("*.wav"))))

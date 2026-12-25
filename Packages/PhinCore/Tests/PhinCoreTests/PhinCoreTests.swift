@@ -169,6 +169,18 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(progress.cups, 3)
     }
 
+    func testMenuIsCompleteOnlyWithEveryStar() {
+        var progress = PlayerProgress()
+        for drink in DrinkMenu.drinks { progress.record(drink, stars: 3) }
+        XCTAssertTrue(progress.isComplete)
+
+        var almost = PlayerProgress()
+        for drink in DrinkMenu.drinks { almost.record(drink, stars: drink == DrinkMenu.drinks[5] ? 2 : 3) }
+        XCTAssertFalse(almost.isComplete)
+        almost.record(DrinkMenu.drinks[5], stars: 3)
+        XCTAssertTrue(almost.isComplete)
+    }
+
     func testYourOwnDrinkOnlyCountsACup() {
         var progress = PlayerProgress()
         XCTAssertNil(progress.record(nil, stars: nil))
@@ -183,5 +195,97 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(PlayerProgress(saved: nil), PlayerProgress())
         XCTAssertEqual(PlayerProgress(saved: Data("not json".utf8)), PlayerProgress())
         XCTAssertEqual(PlayerProgress(saved: Data("{}".utf8)), PlayerProgress())
+    }
+}
+
+final class DailyLifeTests: XCTestCase {
+    private func served(_ count: Int) -> PlayerProgress {
+        var progress = PlayerProgress()
+        for drink in DrinkMenu.drinks.prefix(count) { progress.record(drink, stars: 2) }
+        return progress
+    }
+
+    /// A perfect cup of the first drink, with some drops caught.
+    private func cup(caught: Int, grounds: Double = 0.7) -> Score {
+        var session = BrewSession(drink: DrinkMenu.drinks[0])
+        session.catchDrop(caught + 1)
+        session.addGrounds(grounds)
+        session.finishGrounds()
+        session.pour(0.25)
+        session.wait(BrewSession.bloomSeconds)
+        session.pour(0.75)
+        session.placeLid()
+        for run in 0..<caught { session.catchDrop(run + 1) }
+        session.catchDrop(1)
+        session.drip(1)
+        session.add(.condensedMilk)
+        session.add(.ice)
+        session.finishAdding(stir: true)
+        session.stir(1)
+        return Score(session)
+    }
+
+    func testGoldSealNeedsAPerfectCupAndFullAroma() {
+        XCTAssertTrue(cup(caught: BrewSession.aromaGoal).isSealed)
+        XCTAssertFalse(cup(caught: BrewSession.aromaGoal - 1).isSealed, "A tap before the drip does not count")
+        XCTAssertFalse(cup(caught: 20, grounds: 0.95).isSealed)
+        XCTAssertEqual(cup(caught: 0).stars, 3, "Catching drops is never needed for stars")
+    }
+
+    func testTastesNeverSpoilADrink() {
+        for taste in Taste.allCases {
+            let orders = DrinkMenu.drinks.compactMap { taste.order($0) }
+            XCTAssertFalse(orders.isEmpty)
+            for order in orders {
+                XCTAssertNotEqual(order, DrinkMenu.drink(id: order.id), "The order must differ")
+                XCTAssertTrue((0.4...0.9).contains(order.grounds), order.id)
+                XCTAssertFalse(order.ingredients.isEmpty, order.id)
+                XCTAssertTrue(Set(DrinkMenu.tray(for: order, withExtras: true)).isSuperset(of: order.ingredients), order.id)
+            }
+        }
+    }
+
+    func testRegularsComeInTurnAndStayUntilServed() throws {
+        XCTAssertNil(served(1).visitor)
+        var progress = served(12)
+        var seen: [String] = []
+        for _ in Regular.all {
+            let visit = try XCTUnwrap(progress.visitor)
+            XCTAssertEqual(progress.visitor, visit)
+            XCTAssertEqual(progress.welcome(visit.regular), visit.regular.stories[0])
+            seen.append(visit.regular.id)
+        }
+        XCTAssertEqual(Set(seen).count, Regular.all.count)
+        let back = try XCTUnwrap(progress.visitor)
+        XCTAssertEqual(progress.welcome(back.regular), back.regular.stories[1])
+    }
+
+    func testAnOrderToTasteCountsForTheDrink() {
+        var progress = served(1)
+        let order = Taste.strong.order(DrinkMenu.drinks[0])!
+        XCTAssertTrue(progress.isUnlocked(order))
+        progress.record(order, stars: 3, sealed: true)
+        XCTAssertEqual(progress.bestStars(for: DrinkMenu.drinks[0]), 3)
+        XCTAssertTrue(progress.hasSeal(DrinkMenu.drinks[0]))
+    }
+
+    func testCupOfTheDayIsOpenAndStampedOnce() {
+        XCTAssertNil(PlayerProgress().cupOfTheDay(9000))
+        var progress = served(12)
+        for day in 9000..<9030 {
+            let drink = progress.cupOfTheDay(day)!
+            XCTAssertNotEqual(drink, progress.cupOfTheDay(day + 1))
+            XCTAssertFalse(progress.stamp(day, for: progress.cupOfTheDay(day + 1)!))
+            XCTAssertTrue(progress.stamp(day, for: drink))
+            XCTAssertFalse(progress.stamp(day, for: drink))
+        }
+        for day in 9000..<9030 { XCTAssertTrue(served(3).isUnlocked(served(3).cupOfTheDay(day)!)) }
+    }
+
+    func testOldSavesStillOpen() {
+        let old = PlayerProgress(saved: Data(#"{"stars":{"sua-da":3},"cups":4}"#.utf8))
+        XCTAssertEqual(old.cups, 4)
+        XCTAssertEqual(old.bestStars(for: DrinkMenu.drinks[0]), 3)
+        XCTAssertTrue(old.days.isEmpty)
     }
 }

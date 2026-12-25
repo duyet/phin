@@ -27,6 +27,7 @@ func innerR(_ y: CGFloat) -> CGFloat { return glassR(y) - 4.5 }
 /// Short sounds and taps that the stage asks for.
 enum Cue {
     case drop
+    case caught
     case bubble
     case metal
     case metalSoft
@@ -200,6 +201,11 @@ final class Stage {
     var rings: [Ring] = []
     var beads: [Droplet] = []
     var wobble: CGFloat = 0
+    /// Drops caught in a row by tapping as they land.
+    var combo: Int = 0
+    var landedAt: CGFloat = -9
+    var tappedAt: CGFloat = -9
+    var pressedAt: CGFloat = -9
 
     // Glass
     /// The deepest that a drink can stand in the glass.
@@ -237,6 +243,8 @@ final class Stage {
 
     let dripSeconds: CGFloat = 11
     let dropCount: CGFloat = 26
+    /// How far a tap may be from the landing of a drop, in seconds.
+    let catchWindow: CGFloat = 0.13
 
     init(session: BrewSession) {
         self.session = session
@@ -272,6 +280,8 @@ final class Stage {
         self.pressY = y
         self.startX = x
         self.startY = y
+        self.pressedAt = self.clock
+        self.tapDrop()
         if self.session.canPlaceLid && self.overLid(x, y) {
             self.placeLid()
         }
@@ -535,7 +545,12 @@ final class Stage {
         self.wobble = approach(self.wobble, 0, 2.6, dt)
         if self.session.step == .drip && self.lidOn {
             // Holding a finger down hurries it along.
-            let pace: CGFloat = self.pressing || self.helping ? 3 : 1
+            let holding: Bool = self.pressing && self.clock - self.pressedAt > 0.3
+            let pace: CGFloat = holding || self.helping ? 3 : 1
+            if self.tappedAt > 0 && self.clock - self.tappedAt > self.catchWindow {
+                self.tappedAt = -9
+                self.combo = 0
+            }
             self.brewTime += dt * pace
             let progress: CGFloat = self.brewTime / self.dripSeconds
             while self.brewTime > self.nextDrop {
@@ -570,6 +585,29 @@ final class Stage {
         }
     }
 
+    /// A tap in the drip: it belongs to the drop that just landed, or to the next one.
+    func tapDrop() {
+        guard self.session.step == .drip && self.lidOn else { return }
+        if self.tappedAt > 0 { self.combo = 0 }
+        if self.clock - self.landedAt <= self.catchWindow {
+            self.landedAt = -9
+            self.tappedAt = -9
+            self.catchDrop()
+        } else {
+            self.tappedAt = self.clock
+        }
+    }
+
+    func catchDrop() {
+        self.combo += 1
+        self.session.catchDrop(self.combo)
+        self.rings.append(Ring(x: 0, z: 0, age: -0.2))
+        for _ in 0..<9 {
+            self.beads.append(Droplet(x: 0, y: self.liquidTop(), vx: rnd(-70, 70), vy: rnd(-170, -80), r: rnd(1, 2.4), age: 0))
+        }
+        self.cues.append(.caught)
+    }
+
     func dropLanded(_ x: CGFloat, _ y: CGFloat) {
         self.session.drip(Double(1 / self.dropCount))
         self.wobble = 1
@@ -578,6 +616,12 @@ final class Stage {
             self.beads.append(Droplet(x: x, y: y, vx: rnd(-34, 34), vy: rnd(-88, -34), r: rnd(0.6, 1.6), age: 0))
         }
         self.cues.append(.drop)
+        if self.tappedAt > 0 && self.clock - self.tappedAt <= self.catchWindow {
+            self.tappedAt = -9
+            self.catchDrop()
+        } else {
+            self.landedAt = self.clock
+        }
     }
 
     // MARK: Glass

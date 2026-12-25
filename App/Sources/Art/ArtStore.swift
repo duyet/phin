@@ -9,6 +9,8 @@ final class ArtStore {
     /// Pictures for the stage, by name.
     private(set) var prints: [String: Print] = [:]
     private(set) var frame: StageFrame?
+    /// A cup can be made once the stage is engraved.
+    var isReady: Bool { !prints.isEmpty }
     /// Finished drinks for the menu, and a large one for the next order.
     private(set) var portraits: [String: Image] = [:]
     private(set) var heroes: [String: Image] = [:]
@@ -44,6 +46,12 @@ final class ArtStore {
         }
         #endif
 
+        // Words and controls can stand at once. The glasses follow when they are engraved.
+        self.safeTop = safeTop
+        self.safeBottom = safeBottom
+        typeScale = type
+        frame = new
+
         // The menu first, because that is what the player sees first.
         let density = scale * type
         if density != menuDensity {
@@ -63,10 +71,6 @@ final class ArtStore {
             portraits = painted
         }
         paintedFor = size
-        self.safeTop = safeTop
-        self.safeBottom = safeBottom
-        typeScale = type
-        frame = new
         makeHero(for: next)
 
         let stage = await Self.engrave(stageEtchings(), density: scale * new.unit * new.q)
