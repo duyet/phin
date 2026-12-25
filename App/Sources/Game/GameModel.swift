@@ -6,12 +6,9 @@ import PhinCore
 @MainActor
 @Observable
 final class GameModel {
-    enum Mode: String, CaseIterable, Identifiable {
+    enum Mode: String {
         case cafe
         case relaxed
-
-        var id: String { rawValue }
-        var title: String { self == .cafe ? "Café" : "Relaxed" }
     }
 
     struct Result: Equatable {
@@ -30,6 +27,7 @@ final class GameModel {
     private enum Key {
         static let progress = "progress"
         static let mode = "mode"
+        static let language = "language"
         static let sound = "sound"
         static let haptics = "haptics"
         static let music = "music"
@@ -40,6 +38,11 @@ final class GameModel {
     var mode: Mode {
         didSet { defaults.set(mode.rawValue, forKey: Key.mode) }
     }
+    /// The phone's language until the player picks one.
+    var language: Language {
+        didSet { defaults.set(language.rawValue, forKey: Key.language) }
+    }
+    var say: Words { Words(language) }
     var soundOn: Bool {
         didSet {
             sounds.isOn = soundOn
@@ -92,11 +95,12 @@ final class GameModel {
         #if DEBUG
         // Used by the UI test, so that every run starts from the same place.
         if CommandLine.arguments.contains("-freshStart") {
-            for key in [Key.progress, Key.mode, Key.sound, Key.music, Key.haptics] { defaults.removeObject(forKey: key) }
+            for key in [Key.progress, Key.mode, Key.language, Key.sound, Key.music, Key.haptics] { defaults.removeObject(forKey: key) }
         }
         #endif
         progress = PlayerProgress(saved: defaults.data(forKey: Key.progress))
         mode = Mode(rawValue: defaults.string(forKey: Key.mode) ?? "") ?? .cafe
+        language = Language(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .preferred(from: Locale.preferredLanguages)
         soundOn = defaults.object(forKey: Key.sound) as? Bool ?? true
         musicOn = defaults.object(forKey: Key.music) as? Bool ?? true
         hapticsOn = defaults.object(forKey: Key.haptics) as? Bool ?? true
@@ -267,9 +271,9 @@ final class GameModel {
         let unlocked = progress.record(session.drink, stars: score?.stars, sealed: sealed)
         var words = comment(session, score)
         if let regular, score.map({ $0.stars >= 2 }) ?? true, progress.visitor?.regular == regular {
-            words = progress.welcome(regular)
+            words = say(progress.welcome(regular))
         } else if let score, score.weakest == nil, hadThree, !hadSeal, !sealed {
-            words = "Catch \(BrewSession.aromaGoal) drops in a row in a perfect cup for a gold seal."
+            words = say("Catch %1 drops in a row in a perfect cup for a gold seal.", "\(BrewSession.aromaGoal)")
         }
         if let data = progress.encoded() { defaults.set(data, forKey: Key.progress) }
         result = Result(
@@ -288,47 +292,47 @@ final class GameModel {
         let session = stage.session
         switch session.step {
         case .scoop:
-            if stage.needsMore { return "A little more coffee" }
-            if stage.heaped { return stage.pressing ? "Stop there" : "That is enough" }
-            return "Hold to add coffee"
+            if stage.needsMore { return say("A little more coffee") }
+            if stage.heaped { return stage.pressing ? say("Stop there") : say("That is enough") }
+            return say("Hold to add coffee")
         case .bloom:
             if session.water >= BrewSession.bloomMinimum {
-                return stage.pressing ? "Let go to let it bloom" : "Let it bloom"
+                return stage.pressing ? say("Let go to let it bloom") : say("Let it bloom")
             }
-            return "Hold to wet the coffee"
+            return say("Hold to wet the coffee")
         case .fill:
-            if session.water >= 0.93 { return stage.pressing ? "Stop there" : "Tap the lid" }
-            return "Pour up to the line"
+            if session.water >= 0.93 { return stage.pressing ? say("Stop there") : say("Tap the lid") }
+            return say("Pour up to the line")
         case .drip:
-            if session.fullAroma, stage.combo > 0 { return "Full aroma. \(stage.combo) in a row" }
-            if stage.combo > 1 { return "\(stage.combo) in a row" }
-            return session.dripped > 0.2 ? "Tap as each drop lands, or hold to hurry" : "Now, wait"
+            if session.fullAroma, stage.combo > 0 { return say("Full aroma. %1 in a row", "\(stage.combo)") }
+            if stage.combo > 1 { return say("%1 in a row", "\(stage.combo)") }
+            return session.dripped > 0.2 ? say("Tap as each drop lands, or hold to hurry") : say("Now, wait")
         case .add:
-            if session.drink == nil { return "Add anything you like" }
-            if stage.clock - strayAt < 2 { return "Not in this order, but go on" }
-            let missing = session.missing.map { $0.name.lowercased() }
-            return missing.isEmpty ? "Lovely" : "Add " + missing.formatted(.list(type: .and))
+            if session.drink == nil { return say("Add anything you like") }
+            if stage.clock - strayAt < 2 { return say("Not in this order, but go on") }
+            let missing = session.missing.map { say($0.name).lowercased() }
+            return missing.isEmpty ? say("Lovely") : say("Add %1", missing.formatted(.list(type: .and).locale(say.locale)))
         case .stir:
-            return "Stir in circles"
+            return say("Stir in circles")
         case .served:
             return ""
         }
     }
 
     private func comment(_ session: BrewSession, _ score: Score?) -> String {
-        guard let drink = session.drink else { return "A drink of your own. Enjoy it." }
-        guard let score else { return drink.note }
+        guard let drink = session.drink else { return say("A drink of your own. Enjoy it.") }
+        guard let score else { return say(drink.note) }
         switch score.weakest {
         case .grounds:
-            return session.grounds > session.groundsGoal ? "Try a little less coffee next time." : "Try a little more coffee next time."
+            return session.grounds > session.groundsGoal ? say("Try a little less coffee next time.") : say("Try a little more coffee next time.")
         case .bloom:
-            return "Wet the coffee first, then pause before you fill the phin."
+            return say("Wet the coffee first, then pause before you fill the phin.")
         case .water:
-            return session.water > 1 ? "Stop pouring at the copper line." : "Pour right up to the copper line."
+            return session.water > 1 ? say("Stop pouring at the copper line.") : say("Pour right up to the copper line.")
         case .recipe:
-            return "Tasty, but not quite the recipe."
+            return say("Tasty, but not quite the recipe.")
         case nil:
-            return drink.note
+            return say(drink.note)
         }
     }
 }

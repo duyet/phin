@@ -1,6 +1,8 @@
+import PhinCore
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(\.words) private var say
     @Environment(GameModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var asksToReset = false
@@ -10,24 +12,36 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle("Sound", isOn: $model.soundOn)
-                    Toggle("Music", isOn: $model.musicOn)
-                    Toggle("Haptics", isOn: $model.hapticsOn)
-                    note("Sound follows the silent switch. The music waits while you play your own.")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(say("Language"))
+                        BlockPicker(
+                            label: say("Language"),
+                            options: Language.allCases.map { ($0, $0.name) },
+                            choice: $model.language
+                        )
+                    }
+                    .padding(.vertical, 6)
                 }
                 .row()
                 Section {
-                    value("Cups made", model.progress.cups.formatted())
-                    value("Stars", "\(model.progress.totalStars) of 36")
-                    Button("Reset progress", role: .destructive) { asksToReset = true }
+                    Toggle(say("Sound"), isOn: $model.soundOn)
+                    Toggle(say("Music"), isOn: $model.musicOn)
+                    Toggle(say("Haptics"), isOn: $model.hapticsOn)
+                    note(say("Sound follows the silent switch. The music waits while you play your own."))
+                }
+                .row()
+                Section {
+                    value(say("Cups made"), model.progress.cups.formatted(.number.locale(say.locale)))
+                    value(say("Stars"), say("%1 of 36", "\(model.progress.totalStars)"))
+                    Button(say("Reset progress"), role: .destructive) { asksToReset = true }
                         .foregroundStyle(Theme.copper)
                 }
                 .row()
                 Section {
-                    link("Privacy policy", Links.privacy)
-                    link("Support", Links.support)
-                    value("Version", version)
-                    note("Phin has no ads, no accounts and no tracking. Your progress stays on this device.")
+                    link(say("Privacy policy"), Links.privacy)
+                    link(say("Support"), Links.support)
+                    value(say("Version"), version)
+                    note(say("Phin has no ads, no accounts and no tracking. Your progress stays on this device."))
                 }
                 .row()
             }
@@ -37,26 +51,27 @@ struct SettingsView: View {
             .typeset(.regular, 19)
             .foregroundStyle(Theme.ink)
             .tint(Theme.leaf)
-            .navigationTitle("Settings")
+            .navigationTitle(say("Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.paper, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Settings")
+                    Text(say("Settings"))
                         .typeset(.bold, 24, grows: false)
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: {
-                        Text("Done").typeset(.bold, 19, grows: false).foregroundStyle(Theme.ink)
+                        Text(say("Done")).typeset(.bold, 19, grows: false).foregroundStyle(Theme.ink)
                     }
                 }
             }
-            .confirmationDialog("Reset progress?", isPresented: $asksToReset, titleVisibility: .visible) {
-                Button("Reset progress", role: .destructive) { model.resetProgress() }
+            .confirmationDialog(say("Reset progress?"), isPresented: $asksToReset, titleVisibility: .visible) {
+                Button(say("Reset progress"), role: .destructive) { model.resetProgress() }
+                Button(say("Cancel"), role: .cancel) {}
             } message: {
-                Text("This locks every drink but the first and removes your stars, seals, stamps and regulars. It cannot be undone.")
+                Text(say("This locks every drink but the first and removes your stars, seals, stamps and regulars. It cannot be undone."))
             }
         }
     }

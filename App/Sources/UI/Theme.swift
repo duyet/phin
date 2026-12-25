@@ -1,3 +1,4 @@
+import PhinCore
 import SwiftUI
 
 /// The colours of the art, for words and controls.
@@ -30,6 +31,7 @@ enum Face: String {
 
 extension EnvironmentValues {
     @Entry var typeScale: CGFloat = 1
+    @Entry var words = Words(.english)
 }
 
 private struct Typeset: ViewModifier {
@@ -146,6 +148,34 @@ struct BlockButtonStyle: ButtonStyle {
     }
 }
 
+/// A row of blocks to choose one from.
+struct BlockPicker<Value: Hashable>: View {
+    @Environment(\.typeScale) private var typeScale
+    let label: String
+    let options: [(value: Value, name: String)]
+    @Binding var choice: Value
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { option in
+                let chosen = choice == option.value
+                Button { choice = option.value } label: {
+                    Text(option.name)
+                        .typeset(chosen ? .bold : .regular, 19)
+                        .foregroundStyle(chosen ? Theme.light : Theme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 44 * typeScale)
+                        .paperFrame(chosen ? Theme.ink : Theme.paper)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
 /// An engraved mark with room round it for a finger.
 struct MarkLabel: View {
     var shade = Theme.ink
@@ -160,6 +190,7 @@ struct MarkLabel: View {
 /// Compass stars: earned ones have a dark side, the others are outlines.
 struct Stars: View {
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.words) private var say
     let count: Int
     var radius: CGFloat = 7.5
 
@@ -170,13 +201,14 @@ struct Stars: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("\(count) of 3 stars")
+        .accessibilityLabel(say("%1 of 3 stars", "\(count)"))
     }
 }
 
 /// The mark of a perfect cup: a star on a round of yellow.
 struct GoldSeal: View {
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.words) private var say
     var radius: CGFloat = 11
 
     var body: some View {
@@ -187,6 +219,6 @@ struct GoldSeal: View {
         }
         .frame(width: radius * 2 * typeScale, height: radius * 2 * typeScale)
         .accessibilityElement()
-        .accessibilityLabel("Gold seal")
+        .accessibilityLabel(say("Gold seal"))
     }
 }

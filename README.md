@@ -3,6 +3,7 @@
 A small, quiet iPhone and iPad game about making Vietnamese phin coffee. Fill the
 phin, pour the water, put the lid on, and watch it drip.
 
+- English and Vietnamese, with a switch in Settings
 - 12 real Vietnamese-style drinks that open one after another
 - Café mode with up to three stars, or a relaxed mode with no scores
 - Tap in time with the drops to play a tune, and earn a gold seal for a perfect cup

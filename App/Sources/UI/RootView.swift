@@ -32,6 +32,8 @@ struct RootView: View {
             }
         }
         .environment(\.typeScale, art.typeScale)
+        .environment(\.words, model.say)
+        .environment(\.locale, model.say.locale)
         .preferredColorScheme(.light)
         // The clock is black, and the left half of the drip is dark.
         .statusBarHidden(model.isClean || (model.stage != nil && model.step == .drip))

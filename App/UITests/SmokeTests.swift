@@ -98,13 +98,36 @@ final class SmokeTests: XCTestCase {
         picture("more-4-own-served")
     }
 
+    /// Switches to Vietnamese and finds the game still in Vietnamese the next time it opens.
+    func testVietnamese() throws {
+        launch(["-freshStart", "-autoplay"])
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["Tiếng Việt"].waitForExistence(timeout: 20))
+        app.buttons["Tiếng Việt"].tap()
+        XCTAssertTrue(app.buttons["Xong"].waitForExistence(timeout: 20))
+        pause(1)
+        picture("vi-1-settings")
+
+        app.terminate()
+        launch(["-unlockAll", "-autoplay"])
+        XCTAssertTrue(app.buttons["Cài đặt"].exists)
+        picture("vi-2-menu")
+        app.buttons["next-order"].tap()
+        XCTAssertTrue(stage.waitForExistence(timeout: 20))
+        waitUntil("giọt", seconds: 60)
+        picture("vi-3-drip")
+        XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 90))
+        pause(1)
+        picture("vi-4-served")
+    }
+
     // MARK: Helpers
 
     private var stage: XCUIElement { app.descendants(matching: .any)["stage"].firstMatch }
     private var hint: String { stage.value as? String ?? "" }
 
     private func launch(_ arguments: [String]) {
-        app.launchArguments = arguments
+        app.launchArguments = arguments + ["-AppleLanguages", "(en)"]
         app.launch()
         // The words stand before the art is ready, and the button works from then on.
         let ready = expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: app.buttons["next-order"])
