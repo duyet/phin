@@ -150,13 +150,96 @@ def loops():
     save("street", street, 0.45, loop=True)
 
 
+def results():
+    """One bell for each star, a flourish for a new drink, and a tap on paper."""
+    for i, f in enumerate([698, 932, 1175], 1):
+        save(f"star{i}", room(tone(0.9, f, f, 1, 0.8, attack=0.002) + tone(0.9, f * 2.76, f * 2.76, 0.2, 0.25, attack=0.001), 0.35), 0.5)
+    chime("unlock", [587, 784, 932, 1175, 1397], 0.075, 0.5)
+    save("tap", tick(0.08, 900, 1, 0.03) + tone(0.08, 190, 150, 0.5, 0.05, attack=0.001), 0.4)
+
+
+def pluck(f, length, bright):
+    """A plucked string: a burst of noise that goes round a loop and softens each time."""
+    period = RATE / f
+    n = int(period)
+    burst = rng.uniform(-1, 1, n)
+    for _ in range(int(4 - 3 * bright)):
+        burst = (burst + np.roll(burst, 1)) / 2
+    burst -= burst.mean()
+    keep = 0.001 ** (1 / (f * length))
+    rows = [burst]
+    for _ in range(int(RATE * length / n)):
+        rows.append(keep * (0.5 * rows[-1] + 0.5 * np.roll(rows[-1], 1)))
+    string = np.concatenate(rows)
+    # The loop is a whole number of samples long; play it at the speed that is in tune.
+    at = np.arange(int(RATE * length)) * (n + 0.5) / period
+    return np.interp(at, np.arange(len(string)), string) * np.clip(seconds(length) / 0.002, 0, 1)
+
+
+def music():
+    """A slow tune for plucked strings on five notes: G, B flat, C, D and F.
+
+    The drops, the stars and "served" use the same notes, so nothing clashes. Every
+    sound wraps from the end of the file to its start, so the loop has no seam.
+    """
+    beat = 0.8
+    beats = 64
+    size = int(RATE * beat * beats)
+    out = np.zeros(size)
+
+    def put(sound, when, level):
+        start = int(RATE * beat * when)
+        np.add.at(out, (start + np.arange(len(sound))) % size, sound * level)
+
+    def pitch(note):
+        return 440 * 2 ** ((note - 69) / 12)
+
+    # Eight bars of two lines each: (beat, note, level). The gaps are part of the tune.
+    tune = [
+        (0, 74, 1), (1.5, 77, 0.8), (2, 79, 0.9), (4.5, 77, 0.6), (5, 74, 0.8),
+        (8, 72, 0.9), (9.5, 74, 0.7), (10, 70, 0.9), (13, 67, 0.7),
+        (16, 70, 1), (17, 72, 0.7), (18, 74, 0.9), (20.5, 77, 0.7), (21, 74, 0.8),
+        (24, 72, 0.9), (26, 67, 0.8), (29, 70, 0.6), (30, 72, 0.6),
+        (32, 79, 1), (33.5, 82, 0.8), (34, 79, 0.8), (36.5, 77, 0.7), (37, 74, 0.8),
+        (40, 77, 0.9), (41.5, 74, 0.7), (42, 72, 0.9), (45, 74, 0.6),
+        (48, 70, 0.9), (49, 72, 0.7), (50, 74, 0.8), (51, 72, 0.6), (52, 70, 0.8),
+        (56, 67, 0.9), (58, 70, 0.6), (59, 72, 0.5),
+    ]
+    for when, note, level in tune:
+        put(pluck(pitch(note), 2.6, 0.7), when + rng.uniform(-0.015, 0.015), 0.5 * level)
+    # Low strings, one chord for every two bars.
+    chords = [(43, 58, 62), (39, 55, 58), (46, 58, 65), (41, 57, 60), (43, 58, 62), (39, 58, 67), (36, 55, 63), (43, 55, 62)]
+    for i, chord in enumerate(chords):
+        put(pluck(pitch(chord[0]), 5, 0), i * 8, 0.55)
+        put(pluck(pitch(chord[0] + 12), 3, 0), i * 8 + 5, 0.25)
+        for k, note in enumerate(chord[1:]):
+            put(pluck(pitch(note), 3.5, 0.3), i * 8 + 2 + k, 0.25)
+            put(pluck(pitch(note), 3.5, 0.3), i * 8 + 6 + k * 0.5, 0.18)
+        # A soft breath under each chord.
+        length = beat * 9
+        t = seconds(length)
+        swell = np.sin(np.pi * t / length) ** 2
+        for note in chord:
+            f = pitch(note + 12 if note < 48 else note)
+            put(swell * (np.sin(2 * np.pi * f * 0.999 * t) + np.sin(2 * np.pi * f * 1.001 * t)), i * 8, 0.022)
+
+    # A larger room than the other sounds have. It wraps round as well.
+    t = seconds(2.4)
+    tail = band(noise(2.4), 180, 2600) * np.exp(-5 * t / 2.4)
+    tail /= np.sqrt(np.sum(tail**2))
+    wet = np.fft.irfft(np.fft.rfft(out) * np.fft.rfft(tail, size), size)
+    save("music", band(out, 45, 6000) + 0.35 * wet, 0.7, loop=True)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     drops()
     metal("metal", 1.0, 0.45)
     metal("metal-soft", 0.92, 0.0)
     chime("reached", [784, 1175], 0.09, 0.5)
-    chime("served", [523, 659, 784, 1047], 0.16, 0.6)
+    chime("served", [466, 587, 698, 932], 0.16, 0.6)
     small_things()
     loops()
+    results()
+    music()
     print("\n".join(sorted(p.name for p in OUT.glob("*.wav"))))
