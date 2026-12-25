@@ -169,6 +169,18 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(progress.cups, 3)
     }
 
+    func testMenuIsCompleteOnlyWithEveryStar() {
+        var progress = PlayerProgress()
+        for drink in DrinkMenu.drinks { progress.record(drink, stars: 3) }
+        XCTAssertTrue(progress.isComplete)
+
+        var almost = PlayerProgress()
+        for drink in DrinkMenu.drinks { almost.record(drink, stars: drink == DrinkMenu.drinks[5] ? 2 : 3) }
+        XCTAssertFalse(almost.isComplete)
+        almost.record(DrinkMenu.drinks[5], stars: 3)
+        XCTAssertTrue(almost.isComplete)
+    }
+
     func testYourOwnDrinkOnlyCountsACup() {
         var progress = PlayerProgress()
         XCTAssertNil(progress.record(nil, stars: nil))

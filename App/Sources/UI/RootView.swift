@@ -21,7 +21,7 @@ struct RootView: View {
                         MenuView()
                             .transition(.opacity)
                     } else {
-                        PlayView()
+                        PlayView(topGap: max(0, art.safeTop - insets.top))
                             .transition(.opacity)
                     }
                 }
@@ -33,7 +33,8 @@ struct RootView: View {
         }
         .environment(\.typeScale, art.typeScale)
         .preferredColorScheme(.light)
-        .statusBarHidden(model.isClean)
+        // The clock is black, and the left half of the drip is dark.
+        .statusBarHidden(model.isClean || (model.stage != nil && model.step == .drip))
         .persistentSystemOverlays(model.isClean ? .hidden : .automatic)
         .onChange(of: reduceMotion, initial: true) { model.reduceMotion = reduceMotion }
         .onChange(of: scenePhase, initial: true) {

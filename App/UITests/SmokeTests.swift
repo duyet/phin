@@ -106,7 +106,9 @@ final class SmokeTests: XCTestCase {
     private func launch(_ arguments: [String]) {
         app.launchArguments = arguments
         app.launch()
-        XCTAssertTrue(app.buttons["next-order"].waitForExistence(timeout: 90))
+        // The words stand before the art is ready, and the button works from then on.
+        let ready = expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: app.buttons["next-order"])
+        wait(for: [ready], timeout: 90)
     }
 
     private func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {

@@ -45,6 +45,11 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         DrinkMenu.drinks.reduce(0) { $0 + bestStars(for: $1) }
     }
 
+    /// Every drink served with three stars.
+    public var isComplete: Bool {
+        totalStars == DrinkMenu.drinks.count * 3
+    }
+
     /// The next order: the first drink not served yet, then the one with the fewest stars.
     public var nextDrink: Drink {
         if let fresh = DrinkMenu.drinks.first(where: { !hasServed($0) }) { return fresh }

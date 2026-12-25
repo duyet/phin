@@ -19,6 +19,8 @@ final class GameModel {
         var stars: Int?
         var comment: String
         var unlocked: Drink?
+        /// This cup earned the last star on the menu.
+        var completes: Bool
     }
 
     private enum Key {
@@ -72,6 +74,8 @@ final class GameModel {
     @ObservationIgnored private let autoplay = CommandLine.arguments.contains("-autoplay")
     #endif
 
+    /// When a jar that is not in the order last went in, on the clock of the stage.
+    @ObservationIgnored private var strayAt: CGFloat = -9
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let clock = FrameClock()
     @ObservationIgnored private let sounds = SoundPlayer()
@@ -130,6 +134,7 @@ final class GameModel {
         canAdd = false
         result = nil
         showsResult = false
+        strayAt = -9
         hint = currentHint(stage)
         sounds.start()
         haptics.start()
@@ -152,6 +157,7 @@ final class GameModel {
     func add(_ ingredient: Ingredient) {
         guard let stage, stage.add(ingredient) else { return }
         added.insert(ingredient)
+        if !stage.session.belongs(ingredient) { strayAt = stage.clock }
         sounds.tap()
         haptics.tap(0.5)
     }
@@ -211,7 +217,7 @@ final class GameModel {
         if hint != text { hint = text }
         if step == .served, !showsResult, stage.stepTime > 1.4 {
             showsResult = true
-            sounds.playResult(stars: result?.stars ?? 0, unlocked: result?.unlocked != nil)
+            sounds.playResult(stars: result?.stars ?? 0, unlocked: result?.unlocked != nil || result?.completes == true)
         }
     }
 
@@ -231,12 +237,14 @@ final class GameModel {
     private func finish(_ stage: Stage) {
         let session = stage.session
         let score = isScored ? Score(session) : nil
+        let wasComplete = progress.isComplete
         let unlocked = progress.record(session.drink, stars: score?.stars)
         if let data = progress.encoded() { defaults.set(data, forKey: Key.progress) }
         result = Result(
             stars: score?.stars,
             comment: comment(session, score),
-            unlocked: unlocked
+            unlocked: unlocked,
+            completes: progress.isComplete && !wasComplete
         )
     }
 
@@ -261,6 +269,7 @@ final class GameModel {
             return stage.session.dripped > 0.2 ? "Hold to hurry it along" : "Now, wait"
         case .add:
             if session.drink == nil { return "Add anything you like" }
+            if stage.clock - strayAt < 2 { return "Not in this order, but go on" }
             let missing = session.missing.map { $0.name.lowercased() }
             return missing.isEmpty ? "Lovely" : "Add " + missing.formatted(.list(type: .and))
         case .stir:

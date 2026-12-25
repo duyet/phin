@@ -128,6 +128,7 @@ struct Engraved: View {
 /// Black for the main thing to do, an outline for the other.
 struct BlockButtonStyle: ButtonStyle {
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.isEnabled) private var isEnabled
     var solid = true
 
     func makeBody(configuration: Configuration) -> some View {
@@ -140,6 +141,7 @@ struct BlockButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 50 * typeScale)
             .paperFrame(solid != pressed ? Theme.ink : Theme.paper)
+            .opacity(isEnabled ? 1 : 0.5)
             .contentShape(Rectangle())
     }
 }

@@ -44,7 +44,7 @@ struct MenuView: View {
                 Text("Phin")
                     .typeset(.bold, 58)
                     .accessibilityAddTraits(.isHeader)
-                Text("Slow coffee, one drop at a time")
+                Text(model.progress.isComplete ? "Every drink, every star" : "Slow coffee, one drop at a time")
                     .typeset(.italic, 17)
             }
             Spacer()
@@ -73,6 +73,7 @@ struct MenuView: View {
             Spacer(minLength: 14)
             Button("Make it") { model.start(drink) }
                 .buttonStyle(BlockButtonStyle())
+                .disabled(!art.isReady)
                 .accessibilityIdentifier("next-order")
                 .accessibilityLabel("Make \(drink.name)")
                 .frame(width: 164 * typeScale)
@@ -92,8 +93,10 @@ struct MenuView: View {
                         .frame(width: box.width * typeScale, height: box.height * typeScale)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .offset(x: axis + box.minX * typeScale, y: 12 * typeScale)
+                        .transition(.opacity)
                 }
             }
+            .animation(.easeOut(duration: 0.4), value: art.heroes.isEmpty)
             .frame(width: width, alignment: .leading)
             .clipped()
             .accessibilityHidden(true)
@@ -140,7 +143,7 @@ struct MenuView: View {
                     isUnlocked: model.progress.isUnlocked(drink),
                     stars: model.progress.bestStars(for: drink)
                 ) {
-                    model.start(drink)
+                    if art.isReady { model.start(drink) }
                 }
                 .overlay(alignment: .top) { Rule() }
                 .overlay(alignment: .leading) {
@@ -166,6 +169,7 @@ struct MenuView: View {
                 .typeset(.regular, 16)
             Button("Start a cup") { model.start(nil) }
                 .buttonStyle(BlockButtonStyle(solid: false))
+                .disabled(!art.isReady)
                 .accessibilityIdentifier("own-drink")
                 .frame(maxWidth: 360 * typeScale)
                 .padding(.top, 10)
@@ -218,6 +222,7 @@ private struct DrinkCell: View {
             if isUnlocked {
                 if let portrait {
                     portrait.resizable().frame(width: width * typeScale, height: height * typeScale)
+                        .transition(.opacity)
                 }
             } else {
                 Engraved(width: width, height: height, size: size) { ink in
@@ -228,6 +233,8 @@ private struct DrinkCell: View {
                 Engraved(width: 40, height: 40, draw: etchLock)
             }
         }
+        .frame(width: width * typeScale, height: height * typeScale)
+        .animation(.easeOut(duration: 0.4), value: portrait == nil)
         .padding(.top, 2)
         .background(alignment: .leading) {
             if isUnlocked {

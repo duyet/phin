@@ -6,6 +6,8 @@ struct PlayView: View {
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
     @State private var showsCleanTip = false
+    /// Room that the status bar gives up when it hides. The buttons stay where they are.
+    let topGap: CGFloat
 
     var body: some View {
         ZStack {
@@ -25,7 +27,7 @@ struct PlayView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 6)
+                .padding(.top, 6 + topGap)
             }
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -330,6 +332,13 @@ private struct ResultCard: View {
                     .typeset(.bold, 17)
                     .foregroundStyle(Theme.copper)
                     .multilineTextAlignment(.center)
+            }
+            if result.completes {
+                Text("Every drink, every star. The menu is yours.")
+                    .typeset(.bold, 17)
+                    .foregroundStyle(Theme.copper)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 14) {
                 Button("Again") { model.again() }
