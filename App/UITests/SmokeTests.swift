@@ -164,5 +164,10 @@ final class SmokeTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+        // Where everything is, in words. CI prints it.
+        let places = XCTAttachment(string: app.debugDescription)
+        places.name = "places-" + name
+        places.lifetime = .keepAlways
+        add(places)
     }
 }

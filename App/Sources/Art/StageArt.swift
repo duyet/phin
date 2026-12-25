@@ -113,15 +113,32 @@ func drawScene(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool, _ scene: 
         block(p, 0, 0, f.vw, f.vh, paper)
         grid(p, f, f.vw, f.y(474))
         block(p, 0, f.y(474), f.vw, f.vh, leaf)
+        // Each sheet is no larger than its drawing, which keeps a frame cheap.
+        p.save()
+        p.rect(f.cx - 124 * f.q, f.y(452), 248 * f.q, f.y(612) - f.y(452) + 124 * f.q)
+        p.clip()
         p.layer({ (sheet: Pen) -> Void in drawFromAbove(sheet, st, f, guides) })
+        p.restore()
+        p.save()
+        p.rect(f.cx - 195 * f.q, 0, 540 * f.q, f.y(452) + 24 * f.q)
+        p.clip()
         p.layer({ (sheet: Pen) -> Void in drawPouring(sheet, st, f) })
+        p.restore()
         if guides { drawLevels(p, st, f) }
         if st.session.step != .drip { drawRestingLid(p, st, f) }
     case .drip:
         block(p, 0, 0, f.cx, f.vh, dark)
         block(p, f.cx, 0, f.vw - f.cx, f.vh, milk)
+        p.save()
+        p.rect(f.cx - 170 * f.q, 0, 170 * f.q, f.vh)
+        p.clip()
         p.layer({ (sheet: Pen) -> Void in drawCutHalf(sheet, st, f) })
+        p.restore()
+        p.save()
+        p.rect(f.cx, 0, 170 * f.q, f.vh)
+        p.clip()
         p.layer({ (sheet: Pen) -> Void in drawWholeHalf(sheet, st, f) })
+        p.restore()
         if guides { drawNames(p, st, f) }
     default:
         drawGlassGround(p, st, f, scene)
@@ -558,8 +575,6 @@ let dripSize: CGFloat = 1.6
 /// Left of the axis everything is cut open and prints light on dark.
 func drawCutHalf(_ p: Pen, _ st: Stage, _ f: StageFrame) {
     let s: CGFloat = dripSize
-    p.rect(0, 0, f.cx, f.vh)
-    p.clip()
     f.place(p, f.y(730), s)
     let top: CGFloat = st.liquidTop()
     p.stamp("half-glass")
@@ -603,8 +618,6 @@ func drawCutHalf(_ p: Pen, _ st: Stage, _ f: StageFrame) {
 /// Right of the axis it is whole and prints dark.
 func drawWholeHalf(_ p: Pen, _ st: Stage, _ f: StageFrame) {
     let s: CGFloat = dripSize
-    p.rect(f.cx, 0, f.vw, f.vh)
-    p.clip()
     f.place(p, f.y(730), s)
     let top: CGFloat = st.liquidTop()
     p.stamp("whole-glass")

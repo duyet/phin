@@ -71,7 +71,9 @@ jobs:
             -project Phin.xcodeproj -scheme Phin \
             -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' \
             -derivedDataPath build/derived \
-            -resultBundlePath build/iphone.xcresult | xcbeautify --renderer github-actions
+            -resultBundlePath build/iphone.xcresult | xcbeautify --renderer github-actions || failed=1
+          xcrun simctl spawn 'iPhone 18 Pro Max' log show --last 30m --style compact --predicate 'subsystem == "net.duyet.phin"' || true
+          exit ${failed:-0}
 
       - name: Walk through an order on iPad
         if: ${{ !cancelled() }}
@@ -85,7 +87,9 @@ jobs:
             -project Phin.xcodeproj -scheme Phin \
             -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' \
             -derivedDataPath build/derived \
-            -resultBundlePath build/ipad.xcresult | xcbeautify --renderer github-actions
+            -resultBundlePath build/ipad.xcresult | xcbeautify --renderer github-actions || failed=1
+          xcrun simctl spawn 'iPad Pro 13-inch (M5)' log show --last 30m --style compact --predicate 'subsystem == "net.duyet.phin"' || true
+          exit ${failed:-0}
 
       - name: Collect screenshots
         if: ${{ !cancelled() }}
@@ -103,12 +107,17 @@ jobs:
           for manifest in pathlib.Path("build/attachments").glob("*/manifest.json"):
               folder = pathlib.Path("build/screenshots") / manifest.parent.name
               folder.mkdir(parents=True, exist_ok=True)
+              print(f"::group::Where things are on the {manifest.parent.name}")
               for test in json.loads(manifest.read_text()):
                   for item in test.get("attachments", []):
                       file = manifest.parent / item["exportedFileName"]
                       name = item.get("suggestedHumanReadableName") or file.name
                       if file.suffix.lower() == ".png" and file.exists():
                           shutil.copy(file, folder / re.sub(r"[^A-Za-z0-9._-]+", "-", name))
+                      elif name.startswith("places-") and file.exists():
+                          print("==", name)
+                          print("\n".join(l for l in file.read_text().splitlines() if "{{" in l and ("label:" in l or "identifier:" in l)))
+              print("::endgroup::")
           PY
           ls -R build/screenshots || true
 

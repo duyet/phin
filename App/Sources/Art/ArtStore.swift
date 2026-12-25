@@ -1,3 +1,4 @@
+import OSLog
 import PhinCore
 import SwiftUI
 
@@ -33,6 +34,14 @@ final class ArtStore {
         let new = StageFrame(
             width: size.width, height: size.height, safeBottom: safeBottom, trayPoints: Self.trayHeight * type
         )
+
+        #if DEBUG
+        let start = Date.now
+        defer {
+            let words = String(format: "engraved for %.0f x %.0f in %.2f s", size.width, size.height, Date.now.timeIntervalSince(start))
+            Logger(subsystem: "net.duyet.phin", category: "frames").notice("\(words, privacy: .public)")
+        }
+        #endif
 
         // The menu first, because that is what the player sees first.
         let density = scale * type
