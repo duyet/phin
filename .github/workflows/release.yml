@@ -1,6 +1,6 @@
 name: Release to TestFlight
 
-# Runs only when a maintainer starts it or pushes a version tag such as v1.0.0.
+# Runs only when a maintainer starts it or pushes a version tag such as v0.1.0.
 # It never runs for pull requests, so a fork can never reach the secrets.
 on:
   workflow_dispatch:

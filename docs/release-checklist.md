@@ -45,7 +45,7 @@ What only the owner can do, in order. Everything else is automated.
 ## 4. TestFlight
 
 - [ ] Actions > Release to TestFlight > Run workflow, and approve it. Pushing the tag
-      `v1.0.0` does the same.
+      `v0.1.0` does the same.
 - [ ] Install it from TestFlight and play on a real iPhone. Check the things a simulator
       cannot show: haptics, sound with the silent switch, smoothness, and VoiceOver.
 
@@ -62,7 +62,7 @@ What only the owner can do, in order. Everything else is automated.
 
 ## Next versions
 
-- Change `MARKETING_VERSION` in `project.yml`, merge to `main`, then push a matching tag.
+- Versions stay at 0.1.x. Change `MARKETING_VERSION` in `project.yml`, merge to `main`, then push a matching tag.
   Build numbers go up by themselves.
 - If CI says that Xcode is missing, the runner image has moved on. Update `XCODE` in both
   workflow files.
