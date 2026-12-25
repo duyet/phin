@@ -48,7 +48,7 @@ SIMPLE AND PRIVATE
 
 An order takes about a minute. Take your time.
 
-## What's new (version 1.0.0)
+## What's new (version 0.1.0)
 
 First release.
 
