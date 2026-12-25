@@ -4,12 +4,10 @@ Copy each field into App Store Connect. Limits are Apple's.
 
 ## Name (30 characters at most)
 
-First choice, then others in case it is taken:
+Phin: Slow Coffee
 
-1. Phin: Slow Coffee Game
-2. Phin: Vietnamese Coffee
-3. Phin Coffee: Cozy Brewing
-4. Phin: Cozy Coffee Maker
+The name of the App Store Connect record ("Phin" alone was taken). The name under the icon
+on the home screen stays "Phin". Bundle ID `net.duyet.phin`, SKU `phin-ios`.
 
 ## Subtitle (30 characters at most)
 

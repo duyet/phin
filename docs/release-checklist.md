@@ -22,8 +22,9 @@ What only the owner can do, in order. Everything else is automated.
       Business). A paid app cannot go on sale without this.
 - [ ] Register the App ID `net.duyet.phin` (Certificates, Identifiers & Profiles). It
       needs no extra capabilities.
-- [ ] Create the app in App Store Connect: iOS, English (U.S.), bundle ID
-      `net.duyet.phin`, any SKU. This is where you find out if the name is free.
+- [x] Create the app in App Store Connect: iOS, English (U.S.), bundle ID
+      `net.duyet.phin`, SKU `phin-ios`. The store name is "Phin: Slow Coffee", because
+      "Phin" was taken; the home-screen name stays "Phin".
 - [ ] Create a **Team** API key (Users and Access > Integrations > App Store Connect
       API) with the **Admin** role, which cloud signing needs. Download the `.p8` file;
       Apple lets you do that only once. Never commit it.
