@@ -66,7 +66,7 @@ struct PlayView: View {
                 .accessibilityLabel("Back to the menu")
                 .accessibilityIdentifier("back")
             Spacer(minLength: 0)
-            if model.stage != nil, !model.showsResult { OrderSlip(drink: model.drink) }
+            if model.stage != nil, !model.showsResult { OrderSlip(drink: model.drink, regular: model.regular) }
             Spacer(minLength: 0)
             Button { hideControls() } label: { MarkLabel(draw: etchEye) }
                 .accessibilityLabel("Clean view")
@@ -216,6 +216,7 @@ private struct StagePicture: View {
 /// What the customer asked for.
 private struct OrderSlip: View {
     let drink: Drink?
+    let regular: Regular?
 
     var body: some View {
         VStack(spacing: 2) {
@@ -224,6 +225,13 @@ private struct OrderSlip: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            if let regular {
+                Text("\(regular.name): \(regular.asks)")
+                    .typeset(.italic, 15)
+                    .foregroundStyle(Theme.copper)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
             if let drink {
                 HStack(spacing: 0) {
                     ForEach(drink.ingredients, id: \.self) { ingredient in
@@ -242,7 +250,8 @@ private struct OrderSlip: View {
     private var label: String {
         guard let drink else { return "Your own drink" }
         let recipe = drink.ingredients.map { $0.name.lowercased() }.formatted(.list(type: .and))
-        return "Order: \(drink.name), with \(recipe)"
+        let guest = regular.map { "For \($0.name). \($0.asks) " } ?? ""
+        return "\(guest)Order: \(drink.name), with \(recipe)"
     }
 }
 
@@ -327,6 +336,20 @@ private struct ResultCard: View {
                 .typeset(.regular, 17)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if result.sealed {
+                HStack(spacing: 8) {
+                    GoldSeal(radius: 13)
+                    Text("A gold seal, for a perfect cup")
+                        .typeset(.bold, 17)
+                        .foregroundStyle(Theme.copper)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if result.stamped {
+                Text("Cup of the day. Your calendar is stamped.")
+                    .typeset(.italic, 16)
+                    .multilineTextAlignment(.center)
+            }
             if let unlocked = result.unlocked {
                 Text("New on the menu: \(unlocked.name)")
                     .typeset(.bold, 17)

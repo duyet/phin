@@ -28,6 +28,8 @@ public struct BrewSession: Sendable {
     public internal(set) var bloomed: Bool = false
     /// How much of the coffee has dripped through, from 0 to 1.
     public internal(set) var dripped: Double = 0
+    /// The most drops caught in a row by tapping just as they landed.
+    public internal(set) var bestRun: Int = 0
     public internal(set) var added: [Ingredient] = []
     public internal(set) var stirred: Double = 0
 
@@ -38,6 +40,8 @@ public struct BrewSession: Sendable {
     public static let bloomGoal: Double = 0.25
     public static let bloomMinimum: Double = 0.1
     public static let bloomSeconds: Double = 1.6
+    /// Drops in a row that give the cup its full aroma. A run, because fast tapping hits every drop but never two in a row.
+    public static let aromaGoal: Int = 8
 
     public init(drink: Drink?) {
         self.drink = drink
@@ -102,6 +106,16 @@ public struct BrewSession: Sendable {
     }
 
     // MARK: Drip
+
+    public var fullAroma: Bool {
+        return self.bestRun >= BrewSession.aromaGoal
+    }
+
+    /// A tap in time with a drop, the `run`th in a row. It only ever adds, so nobody has to do it.
+    public mutating func catchDrop(_ run: Int) {
+        guard self.step == .drip || self.step == .add else { return }
+        self.bestRun = max(self.bestRun, run)
+    }
 
     /// `amount` is the share of the coffee that came through.
     public mutating func drip(_ amount: Double) {

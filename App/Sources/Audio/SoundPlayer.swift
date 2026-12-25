@@ -21,6 +21,7 @@ final class SoundPlayer {
     private nonisolated static let shotNames = [
         "drop1", "drop2", "drop3", "drop4", "drop5", "drop6",
         "bubble1", "bubble2", "bubble3", "metal", "metal-soft", "reached", "ice", "plop", "grain", "served",
+        "note1", "note2", "note3", "note4", "note5", "note6",
         "star1", "star2", "star3", "unlock", "tap",
     ]
     private nonisolated static let loopNames = ["street", "water", "coffee", "cream", "stir"]
@@ -74,12 +75,16 @@ final class SoundPlayer {
         music?.pause()
     }
 
-    func play(_ cue: Cue, fullness: Double) {
+    /// The tune that caught drops play, one note at a time.
+    private static let melody = [1, 3, 2, 4, 3, 5, 4, 6]
+
+    func play(_ cue: Cue, fullness: Double, combo: Int) {
         switch cue {
         case .drop:
             // Drops ring a little higher as the glass fills.
             let low = Int(fullness * 3)
             play("drop\(min(6, low + Int.random(in: 1...3)))", volume: Float.random(in: 0.45...0.7))
+        case .caught: play("note\(Self.melody[max(0, combo - 1) % Self.melody.count])", volume: 0.7)
         case .bubble: play("bubble\(Int.random(in: 1...3))", volume: Float.random(in: 0.12...0.3))
         case .metal: play("metal", volume: 0.6)
         case .metalSoft: play("metal-soft", volume: 0.5)

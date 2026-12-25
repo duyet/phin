@@ -173,3 +173,20 @@ struct Stars: View {
         .accessibilityLabel("\(count) of 3 stars")
     }
 }
+
+/// The mark of a perfect cup: a star on a round of yellow.
+struct GoldSeal: View {
+    @Environment(\.typeScale) private var typeScale
+    var radius: CGFloat = 11
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.milk)
+            Circle().strokeBorder(Theme.ink, lineWidth: Theme.rule)
+            Engraved(width: radius * 1.3, height: radius * 1.3) { etchStar($0, radius * 0.6, true) }
+        }
+        .frame(width: radius * 2 * typeScale, height: radius * 2 * typeScale)
+        .accessibilityElement()
+        .accessibilityLabel("Gold seal")
+    }
+}
