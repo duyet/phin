@@ -23,12 +23,12 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 
 ## 3. App Store Connect
 
-- [ ] Name, subtitle, description, keywords and addresses from `store/listing.md`
-- [ ] Categories, age rating (`store/age-rating.md`), content rights, copyright
-- [ ] Screenshots for iPhone 6.9-inch and iPad 13-inch, from the CI artifacts
-- [ ] Price USD 2.99, and countries. China mainland and Vietnam stay off: both ask for a
+- [x] Name, subtitle, description, keywords and addresses from `store/listing.md`
+- [x] Categories, age rating (`store/age-rating.md`), content rights, copyright
+- [x] Screenshots for iPhone 6.9-inch and iPad 13-inch, from the CI artifacts
+- [x] Price USD 2.99, and countries. China mainland and Vietnam stay off: both ask for a
       game licence
-- [ ] Review notes (`store/review-notes.md`) and contact details
+- [x] Review notes (`store/review-notes.md`) and contact details
 - [ ] Build 0.1.1 chosen
 - [ ] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish
 - [ ] **Owner:** Business: sign the Paid Apps Agreement, and fill in tax and bank. A paid
@@ -40,7 +40,7 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 
 - [ ] **Owner:** say go. Then submit for review
 - [ ] Answer App Review if they ask something
-- [ ] Release it, check the store page and the price, and buy it once
+- [ ] Release it by hand after approval, check the store page and the price, and buy it once
 - [ ] Add the App Store link to the website and the README
 
 ## Next versions
