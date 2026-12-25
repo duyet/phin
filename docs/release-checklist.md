@@ -12,7 +12,7 @@ What only the owner can do, in order. Everything else is automated.
       contributors, and set workflow permissions to read only.
 - [ ] Settings > Pages: deploy from branch `main`, folder `/docs`. Open the privacy and
       support pages once to check them.
-- [ ] Wait for CI to pass, then look at the `screenshots` artifact. This is the first
+- [ ] Wait for CI to pass, then look at the `screenshots-*` artifacts. This is the first
       time the app is compiled and seen, so check every picture.
 
 ## 2. Apple Developer and App Store Connect
@@ -53,7 +53,7 @@ What only the owner can do, in order. Everything else is automated.
 
 - [ ] Fill in the text from `store/listing.md`, the answers from `store/age-rating.md`
       and the notes from `store/review-notes.md`.
-- [ ] Upload the `store-*` pictures from the CI artifact. The app runs on iPad, so both
+- [ ] Upload the `store-*` pictures from the CI artifacts. The app runs on iPad, so both
       the iPhone 6.9-inch and iPad 13-inch sets are needed.
 - [ ] Set the price to USD 2.99 and choose the countries.
 - [ ] Say whether you are a trader under the EU Digital Services Act. Traders must show
@@ -64,5 +64,5 @@ What only the owner can do, in order. Everything else is automated.
 
 - Versions stay at 0.1.x. Change `MARKETING_VERSION` in `project.yml`, merge to `main`, then push a matching tag.
   Build numbers go up by themselves.
-- If CI says that Xcode is missing, the runner image has moved on. Update `XCODE` in both
-  workflow files.
+- If CI says that Xcode is missing, the runner image has moved on. Update
+  `tools/select-xcode.sh` to one of the versions that the log lists.

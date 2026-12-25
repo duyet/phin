@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "store/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "store/**"]
 
 permissions:
   contents: read
@@ -13,32 +15,47 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  XCODE: /Applications/Xcode_27.2.app
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
 jobs:
+  # Anything that does not need a Mac runs here. No Mac is asked for until it passes.
+  rules:
+    name: Game rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the game rules
+        run: swift test --package-path Packages/PhinCore
+
+  # GitHub has two pools of Macs. The devices start on different ones, and a second try
+  # (by hand or from retry.yml) swaps them, so one busy pool cannot hold up both.
   test:
-    name: Build and test
-    runs-on: xcode-27
-    timeout-minutes: 60
+    name: ${{ matrix.device }}
+    needs: rules
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iphone
+            first: xcode-27
+            second: macos-26
+          - device: ipad
+            first: macos-26
+            second: xcode-27
+    runs-on: ${{ contains('2 4', github.run_attempt) && matrix.second || matrix.first }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Select Xcode
-        run: |
-          if [ ! -d "$XCODE" ]; then
-            echo "::error::$XCODE is not on this runner. Update XCODE in ci.yml and release.yml to one of these:"
-            ls -d /Applications/Xcode*.app
-            exit 1
-          fi
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
-
-      - name: Test the game rules
-        run: swift test --package-path Packages/PhinCore
+        run: tools/select-xcode.sh
 
       - name: Generate the Xcode project
         run: |
@@ -55,6 +72,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
 
       - name: Check that the release build compiles
+        if: matrix.device == 'iphone'
         run: |
           set -o pipefail
           xcodebuild build \
@@ -63,32 +81,30 @@ jobs:
             -derivedDataPath build/derived \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
 
-      - name: Walk through an order on iPhone
+      - name: Walk through an order
+        env:
+          DEVICE: ${{ matrix.device }}
         run: |
           set -o pipefail
-          xcrun simctl bootstatus 'iPhone 18 Pro Max' -b
+          # The largest of each, because these are also the App Store pictures. The names
+          # differ between the pools, and one name can exist for several versions of iOS.
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, os, re, sys
+          wanted = {"iphone": ["iPhone 18 Pro Max", "iPhone 17 Pro Max"], "ipad": ["iPad Pro 13-inch (M5)"]}[os.environ["DEVICE"]]
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              version = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if version:
+                  found += [(-wanted.index(d["name"]), int(version[1]), int(version[2]), d["udid"]) for d in devices if d["name"] in wanted]
+          print(max(found)[3])
+          ')
+          xcrun simctl bootstatus "$udid" -b
           xcodebuild test-without-building \
             -project Phin.xcodeproj -scheme Phin \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' \
+            -destination "id=$udid" \
             -derivedDataPath build/derived \
-            -resultBundlePath build/iphone.xcresult | xcbeautify --renderer github-actions || failed=1
-          xcrun simctl spawn 'iPhone 18 Pro Max' log show --last 30m --style compact --predicate 'subsystem == "net.duyet.phin"' || true
-          exit ${failed:-0}
-
-      - name: Walk through an order on iPad
-        if: ${{ !cancelled() }}
-        run: |
-          set -o pipefail
-          # Two simulators at once are too much for the runner: the iPad then takes
-          # ten minutes to start and is too slow to answer the test.
-          xcrun simctl shutdown all
-          xcrun simctl bootstatus 'iPad Pro 13-inch (M5)' -b
-          xcodebuild test-without-building \
-            -project Phin.xcodeproj -scheme Phin \
-            -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' \
-            -derivedDataPath build/derived \
-            -resultBundlePath build/ipad.xcresult | xcbeautify --renderer github-actions || failed=1
-          xcrun simctl spawn 'iPad Pro 13-inch (M5)' log show --last 30m --style compact --predicate 'subsystem == "net.duyet.phin"' || true
+            -resultBundlePath "build/$DEVICE.xcresult" | xcbeautify --renderer github-actions || failed=1
+          xcrun simctl spawn "$udid" log show --last 30m --style compact --predicate 'subsystem == "net.duyet.phin"' || true
           exit ${failed:-0}
 
       - name: Collect screenshots
@@ -124,7 +140,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.device }}
+          overwrite: true
           path: build/screenshots
           if-no-files-found: warn
           retention-days: 14
