@@ -1,0 +1,13 @@
+{
+  "name": "phin-preview",
+  "private": true,
+  "type": "module",
+  "description": "Draws the game's Swift art on Linux, without a Mac.",
+  "scripts": {
+    "stage": "node stage.mjs",
+    "icon": "node icon.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  }
+}
