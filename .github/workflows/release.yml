@@ -15,14 +15,38 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  XCODE: /Applications/Xcode_27.2.app
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
 jobs:
+  # What does not need a Mac.
+  check:
+    name: Version and rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' project.yml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match MARKETING_VERSION $version in project.yml."
+            exit 1
+          fi
+
+      - name: Test the game rules
+        run: swift test --package-path Packages/PhinCore
+
   testflight:
     name: Archive and upload
-    runs-on: xcode-27
+    needs: check
+    # A second try, by hand or from retry.yml, goes to GitHub's other pool of Macs.
+    # The build number is the run number, which a second try keeps.
+    runs-on: ${{ contains('2 4', github.run_attempt) && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 60
     # Add yourself as a required reviewer of this environment in the repository settings.
     environment: release
@@ -47,27 +71,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that the tag matches the app version
-        if: github.ref_type == 'tag'
-        run: |
-          version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' project.yml)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match MARKETING_VERSION $version in project.yml."
-            exit 1
-          fi
-
       - name: Select Xcode
-        run: |
-          if [ ! -d "$XCODE" ]; then
-            echo "::error::$XCODE is not on this runner. Update XCODE in ci.yml and release.yml to one of these:"
-            ls -d /Applications/Xcode*.app
-            exit 1
-          fi
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
-
-      - name: Test the game rules
-        run: swift test --package-path Packages/PhinCore
+        run: tools/select-xcode.sh
 
       - name: Generate the Xcode project
         run: |
