@@ -1,0 +1,142 @@
+import XCTest
+
+/// One order made by touch, and a few pictures of the app in use.
+/// The pictures are uploaded by CI, because that is where the app is first seen.
+@MainActor
+final class SmokeTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    /// Makes the first drink with real presses and drags.
+    func testMakeOneCupByTouch() throws {
+        launch(["-freshStart"])
+        picture("touch-1-menu")
+        app.buttons["next-order"].tap()
+        XCTAssertTrue(stage.waitForExistence(timeout: 20))
+
+        repeatWhile("add coffee", "more coffee", limit: 10) { hold(1.5) }
+        picture("touch-2-grounds")
+
+        // Wet the coffee, then wait for the bloom to finish.
+        hold(1.0)
+        waitWhile("bloom", seconds: 10)
+        repeatWhile("Pour", limit: 12) { hold(1.5) }
+        picture("touch-3-filled")
+
+        tapLid()
+        repeatWhile("lid", limit: 5) { tapLid() }
+        picture("touch-4-drip")
+
+        let milk = app.buttons["jar-condensedMilk"]
+        XCTAssertTrue(milk.waitForExistence(timeout: 90))
+        milk.tap()
+        app.buttons["jar-ice"].tap()
+        picture("touch-5-add")
+
+        waitWhile("Add", seconds: 15)
+        waitWhile("Lovely", seconds: 15)
+        repeatWhile("Stir", limit: 40) { swirl() }
+
+        XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 20))
+        picture("touch-6-served")
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["next-order"].waitForExistence(timeout: 20))
+    }
+
+    /// Lets the app play by itself and takes pictures while things move.
+    func testPictures() throws {
+        launch(["-freshStart", "-unlockAll", "-autoplay"])
+        picture("store-1-menu")
+        app.buttons["next-order"].tap()
+        XCTAssertTrue(stage.waitForExistence(timeout: 20))
+        pause(2)
+        picture("store-2-scoop")
+        waitUntil("Pour", seconds: 30)
+        pause(1.5)
+        picture("store-3-pour")
+        waitUntil("hurry", seconds: 40)
+        pause(2)
+        picture("store-4-drip")
+        XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 90))
+        pause(1)
+        picture("store-5-served")
+        app.buttons["clean-view"].tap()
+        pause(4)
+        picture("store-6-clean")
+        app.buttons["show-controls"].tap()
+        XCTAssertTrue(app.buttons["clean-view"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: Helpers
+
+    private var stage: XCUIElement { app.descendants(matching: .any)["stage"].firstMatch }
+    private var hint: String { stage.value as? String ?? "" }
+
+    private func launch(_ arguments: [String]) {
+        app.launchArguments = arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["next-order"].waitForExistence(timeout: 90))
+    }
+
+    private func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    private func hold(_ seconds: TimeInterval) {
+        at(0.5, 0.45).press(forDuration: seconds)
+        pause(1.2)
+    }
+
+    private func swirl() {
+        at(0.35, 0.6).press(forDuration: 0.05, thenDragTo: at(0.65, 0.6))
+        at(0.65, 0.6).press(forDuration: 0.05, thenDragTo: at(0.35, 0.6))
+    }
+
+    /// The lid lies on the table to the lower left of the glass.
+    private func tapLid() {
+        let size = app.frame.size
+        let unit = min(size.width / 390, size.height / 640)
+        let height = size.height / unit
+        let scale = min(1.08, max(0.76, height / 844))
+        let x = (size.width / unit / 2 - 100 * scale) * unit
+        let y = (height * 0.785 + 45 * scale) * unit
+        at(x / size.width, y / size.height).tap()
+        pause(0.5)
+    }
+
+    private func repeatWhile(_ words: String..., limit: Int, _ action: () -> Void) {
+        var count = 0
+        while words.contains(where: { hint.contains($0) }) && count < limit {
+            action()
+            count += 1
+        }
+        XCTAssertFalse(words.contains { hint.contains($0) }, "Still at: \(hint)")
+    }
+
+    private func waitWhile(_ word: String, seconds: TimeInterval) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while hint.contains(word) && Date() < end { pause(0.3) }
+        XCTAssertFalse(hint.contains(word), "Still at: \(hint)")
+    }
+
+    private func waitUntil(_ word: String, seconds: TimeInterval) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while !hint.contains(word) && Date() < end { pause(0.2) }
+        XCTAssertTrue(hint.contains(word), "Now at: \(hint)")
+    }
+
+    private func pause(_ seconds: TimeInterval) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
+    private func picture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
