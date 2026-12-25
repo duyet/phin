@@ -9,49 +9,10 @@ import SwiftUI
 let pi: CGFloat = .pi
 let tau: CGFloat = .pi * 2
 
-enum Shade {
-    case flat(Color)
-    case line(CGPoint, CGPoint, [Gradient.Stop])
-    case round(CGPoint, CGFloat, CGFloat, [Gradient.Stop])
-
-    var color: Color {
-        switch self {
-        case .flat(let color): return color
-        case .line(_, _, let stops): return stops.first?.color ?? .clear
-        case .round(_, _, _, let stops): return stops.first?.color ?? .clear
-        }
-    }
-
-    var shading: GraphicsContext.Shading {
-        switch self {
-        case .flat(let color):
-            return .color(color)
-        case .line(let from, let to, let stops):
-            return .linearGradient(Gradient(stops: stops), startPoint: from, endPoint: to)
-        case .round(let center, let inner, let outer, let stops):
-            return .radialGradient(Gradient(stops: stops), center: center, startRadius: inner, endRadius: outer)
-        }
-    }
-}
-
-func rgba(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat) -> Shade {
-    .flat(Color(.sRGB, red: Double(r / 255), green: Double(g / 255), blue: Double(b / 255), opacity: Double(clamp(a, 0, 1))))
-}
+typealias Shade = Color
 
 func hex(_ value: Int) -> Shade {
-    rgba(CGFloat((value >> 16) & 255), CGFloat((value >> 8) & 255), CGFloat(value & 255), 1)
-}
-
-func s(_ at: CGFloat, _ shade: Shade) -> Gradient.Stop {
-    Gradient.Stop(color: shade.color, location: at)
-}
-
-func linear(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ stops: [Gradient.Stop]) -> Shade {
-    .line(CGPoint(x: x0, y: y0), CGPoint(x: x1, y: y1), stops)
-}
-
-func radial(_ x: CGFloat, _ y: CGFloat, _ inner: CGFloat, _ outer: CGFloat, _ stops: [Gradient.Stop]) -> Shade {
-    .round(CGPoint(x: x, y: y), inner, outer, stops)
+    Color(.sRGB, red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255, opacity: 1)
 }
 
 // One-type versions of the maths functions. The standard ones have an overload
@@ -79,7 +40,7 @@ func approach(_ value: CGFloat, _ goal: CGFloat, _ speed: CGFloat, _ dt: CGFloat
 
 func rnd(_ low: CGFloat, _ high: CGFloat) -> CGFloat { CGFloat.random(in: low...high) }
 
-/// Repeatable random numbers, so painted scenery looks the same every time.
+/// Repeatable random numbers, so an engraving looks the same every time.
 final class Dice {
     private var state: UInt32
     init(_ seed: Int) { state = UInt32(truncatingIfNeeded: seed) }
@@ -91,19 +52,23 @@ final class Dice {
         t ^= t &+ ((t ^ (t >> 7)) &* (t | 61))
         return CGFloat(t ^ (t >> 14)) / 4_294_967_296
     }
+}
 
-    func pick(_ count: Int) -> Int { min(count - 1, Int(next() * CGFloat(count))) }
+/// An engraving that is ready to be stamped, and where it goes in its own units.
+struct Print {
+    let image: Image
+    let box: CGRect
 }
 
 final class Pen {
     private var context: GraphicsContext
     private var saved: [GraphicsContext] = []
     private var path = Path()
-    private let images: [String: Image]
+    private let prints: [String: Print]
 
-    init(_ context: GraphicsContext, images: [String: Image] = [:]) {
+    init(_ context: GraphicsContext, prints: [String: Print] = [:]) {
         self.context = context
-        self.images = images
+        self.prints = prints
     }
 
     // State
@@ -113,19 +78,17 @@ final class Pen {
     func rotate(_ angle: CGFloat) { context.rotate(by: Angle(radians: Double(angle))) }
     func scale(_ x: CGFloat, _ y: CGFloat) { context.scaleBy(x: x, y: y) }
     func alpha(_ value: CGFloat) { context.opacity *= Double(clamp(value, 0, 1)) }
-    func multiply() { context.blendMode = .multiply }
-    func screen() { context.blendMode = .screen }
+
+    /// Draws on a clear sheet that is then laid over the picture. `clear` cuts holes in the sheet.
+    func layer(_ draw: (Pen) -> Void) {
+        let prints = self.prints
+        context.drawLayer { inner in draw(Pen(inner, prints: prints)) }
+    }
 
     // Path
     func begin() { path = Path() }
     func move(_ x: CGFloat, _ y: CGFloat) { path.move(to: CGPoint(x: x, y: y)) }
     func line(_ x: CGFloat, _ y: CGFloat) { path.addLine(to: CGPoint(x: x, y: y)) }
-    func quad(_ cx: CGFloat, _ cy: CGFloat, _ x: CGFloat, _ y: CGFloat) {
-        path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
-    }
-    func cubic(_ ax: CGFloat, _ ay: CGFloat, _ bx: CGFloat, _ by: CGFloat, _ x: CGFloat, _ y: CGFloat) {
-        path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: ax, y: ay), control2: CGPoint(x: bx, y: by))
-    }
     /// Adds part of an ellipse. Angles grow clockwise on screen unless `back` is true.
     func arc(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ from: CGFloat, _ to: CGFloat, _ back: Bool) {
         guard rx > 0.001, ry > 0.001 else { return }
@@ -139,31 +102,42 @@ final class Pen {
     func close() { path.closeSubpath() }
 
     // Whole shapes
+    /// Adds an ellipse to the path.
+    func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
+        path.addEllipse(in: CGRect(x: x - abs(rx), y: y - abs(ry), width: abs(rx) * 2, height: abs(ry) * 2))
+    }
     func ell(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
-        path = Path(ellipseIn: CGRect(x: x - abs(rx), y: y - abs(ry), width: abs(rx) * 2, height: abs(ry) * 2))
-    }
-    func ellArc(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ from: CGFloat, _ to: CGFloat) {
         begin()
-        arc(x, y, rx, ry, from, to, false)
+        oval(x, y, rx, ry)
     }
-    func roundRect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) {
-        path = Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r)
+    func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+        path = Path(CGRect(x: x, y: y, width: w, height: h))
     }
 
     // Paint
-    func fill(_ shade: Shade) { context.fill(path, with: shade.shading) }
-    func fillRect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ shade: Shade) {
-        context.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: shade.shading)
+    func fill(_ shade: Shade) { context.fill(path, with: .color(shade)) }
+    /// Cuts the path out of the sheet, so that what lies under it shows.
+    func clear() {
+        var cutter = context
+        cutter.blendMode = .destinationOut
+        cutter.fill(path, with: .color(.black))
     }
     func stroke(_ shade: Shade, _ width: CGFloat) {
-        context.stroke(path, with: shade.shading, style: StrokeStyle(lineWidth: width))
-    }
-    func strokeRound(_ shade: Shade, _ width: CGFloat) {
-        context.stroke(path, with: shade.shading, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        context.stroke(path, with: .color(shade), style: StrokeStyle(lineWidth: width))
     }
     func clip() { context.clip(to: path) }
-    func image(_ name: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
-        guard let image = images[name] else { return }
-        context.draw(image, in: CGRect(x: x, y: y, width: w, height: h))
+
+    func stamp(_ name: String) {
+        guard let print = prints[name] else { return }
+        context.draw(print.image, in: print.box)
+    }
+
+    /// Italic words with their baseline at `y`. Returns their width.
+    @discardableResult
+    func text(_ words: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ shade: Shade) -> CGFloat {
+        let room = CGSize(width: 1000, height: 200)
+        let resolved = context.resolve(Text(words).font(.custom(Face.italic.rawValue, fixedSize: size)).foregroundStyle(shade))
+        context.draw(resolved, at: CGPoint(x: x, y: y - resolved.firstBaseline(in: room)), anchor: .topLeading)
+        return resolved.measure(in: room).width
     }
 }

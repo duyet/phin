@@ -2,7 +2,7 @@
 // Usage: node stage.mjs [drink id] [width] [height]
 import fs from 'node:fs';
 import path from 'node:path';
-import { createCanvas, game, paintImages, Pen } from './swift2js.mjs';
+import { createCanvas, game, Pen, prints } from './swift2js.mjs';
 
 const [id = 'sua-da', w = '390', h = '844'] = process.argv.slice(2);
 const [W, H] = [Number(w), Number(h)], SCALE = 2;
@@ -10,8 +10,8 @@ const out = path.join(import.meta.dirname, 'out');
 fs.mkdirSync(out, { recursive: true });
 
 const drink = game.DrinkMenu.drinks.find((d) => d.id === id) ?? null;
-const frame = new game.StageFrame(W, H, H > 800 ? 34 : 0);
-const images = paintImages(frame, SCALE * frame.unit);
+const frame = new game.StageFrame(W, H, H > 800 ? 34 : 0, 116 * Math.min(1.35, Math.max(1, Math.min(W / 390, H / 844))));
+const images = prints(game.stageEtchings(), SCALE * frame.unit * frame.q);
 const stage = new game.Stage(new game.BrewSession(drink));
 let seconds = 0, shots = 0;
 
@@ -19,6 +19,8 @@ function shot(name) {
   const c = createCanvas(W * SCALE, H * SCALE), ctx = c.getContext('2d');
   ctx.scale(SCALE, SCALE);
   game.drawStage(new Pen(ctx, images), stage, frame, true);
+  // The dark bar with the hint is SwiftUI in the app.
+  if (stage.session.step !== game.BrewStep.served) { ctx.fillStyle = '#231712'; ctx.fillRect(0, H * game.barShare, W, H); }
   fs.writeFileSync(path.join(out, `${id}-${W}-${String(++shots).padStart(2, '0')}-${name}.png`), c.toBuffer('image/png'));
 }
 function run(time, until = () => false) {
@@ -34,8 +36,8 @@ run(1); stage.press(0, -300); run(4, () => stage.session.water > 0.2); shot('blo
 run(4, at(BrewStep.fill));
 stage.press(0, -300); run(9, () => stage.session.water > 0.93); shot('fill'); stage.release();
 run(0.8); shot('filled');
-stage.press(-100, 55); stage.release(); run(4); shot('drip');
-run(30, at(BrewStep.add)); run(1.5); shot('dripped');
+stage.press(-126, 55); stage.release(); run(0.25); shot('lid'); run(3.75); shot('drip'); run(3); shot('drops');
+run(30, at(BrewStep.add)); run(0.7); shot('lift'); run(1); shot('dripped');
 for (const item of drink ? drink.ingredients : game.Ingredient.allCases) { stage.add(item); run(0.85); shot(`add-${item}`); }
 run(30, () => !stage.busyPouring);
 if (!drink) stage.finishAdding(true);

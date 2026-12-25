@@ -36,6 +36,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.games
         ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - OldStandardTT-Regular.ttf
+          - OldStandardTT-Italic.ttf
+          - OldStandardTT-Bold.ttf
         UILaunchScreen:
           UIColorName: Paper
         UIApplicationSceneManifest:
@@ -52,6 +56,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.duyet.phin
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Debug:
+          # The art is engraved by the app when it starts. Without this it takes many seconds.
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
 
   PhinUITests:
     type: bundle.ui-testing

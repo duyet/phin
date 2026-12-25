@@ -3,35 +3,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { createCanvas, game, Pen, root } from './swift2js.mjs';
+import { createCanvas, game, paintInk, root } from './swift2js.mjs';
 
-const SIZE = 1024;
+const SIZE = 1024, UNIT = 4.25; // pixels for one unit of the drawing
 const canvas = createCanvas(SIZE, SIZE), c = canvas.getContext('2d');
 
-// Morning wall and table.
-let g = c.createLinearGradient(0, 0, SIZE, SIZE);
-g.addColorStop(0, '#ffe3a0'); g.addColorStop(0.55, '#f0b24e'); g.addColorStop(1, '#d98a34');
-c.fillStyle = g; c.fillRect(0, 0, SIZE, SIZE);
-g = c.createLinearGradient(0, 770, 0, SIZE);
-g.addColorStop(0, '#9accbb'); g.addColorStop(1, '#4c8577');
-c.fillStyle = g; c.fillRect(0, 770, SIZE, SIZE - 770);
-c.fillStyle = 'rgba(255,250,225,0.8)'; c.fillRect(0, 770, SIZE, 5);
-g = c.createRadialGradient(200, 160, 0, 200, 160, 760);
-g.addColorStop(0, 'rgba(255,250,220,0.75)'); g.addColorStop(1, 'rgba(255,240,190,0)');
-c.fillStyle = g; c.fillRect(0, 0, SIZE, SIZE);
-
-const p = new Pen(c);
-const stage = new game.Stage(new game.BrewSession(game.DrinkMenu.drinks[0]));
-stage.layers = [new game.CupLayer(0, 252, 236, 202, 44, 1), new game.CupLayer(10, 58, 24, 10, 58, 1)];
-stage.drops = [new game.Droplet(0, -158, 0, 330, 10, 0)];
-p.translate(SIZE / 2, 958);
-p.scale(2.38, 2.38);
-game.softSpot(p, 34, 8, 130, 34, 0.08, 0.7);
-game.drawGlassBack(p);
-game.drawContents(p, stage);
-game.drawGlassFront(p, false);
-p.save(); p.translate(0, -205); game.drawPhinBody(p); p.restore();
-p.save(); p.translate(0, -304); game.drawPhinLid(p); p.restore();
+// The phin on its axis: cut open and light on the left, whole and dark on the right.
+const half = (left, ground, ink, draw) => {
+  c.save();
+  c.beginPath(); c.rect(left ? 0 : SIZE / 2, 0, SIZE / 2, SIZE); c.clip();
+  c.fillStyle = ground; c.fillRect(0, 0, SIZE, SIZE);
+  c.translate(SIZE / 2, 652); c.scale(UNIT, UNIT);
+  const k = new game.Ink(7, 1);
+  draw(k);
+  paintInk(c, k, ink);
+  c.restore();
+};
+const at = (k, y, draw) => { k.at(0, y, 1, 0); draw(); k.back(); };
+const bed = game.cutTop + game.bedAt(0.7), drop = 54;
+half(true, '#231712', '#F4ECDB', (k) => {
+  game.etchCutPhin(k);
+  k.only((x, y) => y > bed); game.etchPack(k); k.free();
+  at(k, bed - 3.4, () => game.etchPress(k));
+  for (const y of [0, 5, 10, 15]) k.stroke([new game.Pt(-game.cutR(bed - 24 + y), bed - 24 + y), new game.Pt(-9, bed - 24 + y)], (t) => (!y ? 1.7 : Math.sin(t * 11 + y * 2) > -0.4 ? 1 : 0));
+  at(k, game.cutTop - 2.6, () => game.etchCutLid(k));
+  at(k, drop, () => game.etchDrop(k, 13));
+});
+half(false, '#EFC85C', '#231712', (k) => {
+  game.etchPhinFront(k);
+  at(k, game.cutTop - 2.6, () => game.etchLidFront(k));
+  at(k, drop, () => game.etchDrop(k, 13));
+});
 
 // The App Store refuses icons with an alpha channel, so write plain RGB.
 const rgba = c.getImageData(0, 0, SIZE, SIZE).data;

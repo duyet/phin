@@ -71,6 +71,32 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["clean-view"].waitForExistence(timeout: 10))
     }
 
+    /// The screens that the other two do not reach.
+    func testOwnDrinkAndSettings() throws {
+        launch(["-freshStart", "-autoplay"])
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 20))
+        pause(1)
+        picture("more-1-settings")
+        app.buttons["Done"].tap()
+        app.buttons["Relaxed"].tap()
+        app.swipeUp()
+        app.swipeUp()
+        app.swipeUp()
+        picture("more-2-menu-end")
+        app.buttons["own-drink"].tap()
+        XCTAssertTrue(app.buttons["own-serve"].waitForExistence(timeout: 120))
+        for jar in ["condensedMilk", "sugar", "ice"] {
+            app.buttons["jar-\(jar)"].tap()
+            pause(2)
+        }
+        picture("more-3-own-drink")
+        app.buttons["own-serve"].tap()
+        XCTAssertTrue(app.buttons["again"].waitForExistence(timeout: 20))
+        pause(1)
+        picture("more-4-own-served")
+    }
+
     // MARK: Helpers
 
     private var stage: XCUIElement { app.descendants(matching: .any)["stage"].firstMatch }

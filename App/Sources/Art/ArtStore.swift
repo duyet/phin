@@ -1,73 +1,142 @@
 import PhinCore
 import SwiftUI
 
-/// Paints the pictures that do not change from frame to frame, once per screen size.
+/// Engraves the pictures that do not change, once per screen size, away from the main thread.
 @MainActor
 @Observable
 final class ArtStore {
-    private(set) var images: [String: Image] = [:]
+    /// Pictures for the stage, by name.
+    private(set) var prints: [String: Print] = [:]
     private(set) var frame: StageFrame?
+    /// Finished drinks for the menu, and a large one for the next order.
     private(set) var portraits: [String: Image] = [:]
+    private(set) var heroes: [String: Image] = [:]
+    /// Words and controls grow a little on larger screens.
+    private(set) var typeScale: CGFloat = 1
+    private(set) var safeBottom: CGFloat = 0
+
+    @ObservationIgnored private var heroPrints: [String: Print] = [:]
+    @ObservationIgnored private var menuDensity: CGFloat = 0
     @ObservationIgnored private var paintedFor: CGSize = .zero
 
-    static let portraitSize = CGSize(width: 176, height: 250)
+    /// Size of a glass in the menu, and the part of the drawing that is shown.
+    static let menuSize: CGFloat = 0.63
+    static let glassBox = CGRect(x: -80, y: -236, width: 160, height: 262)
+    static let heroBox = CGRect(x: -80, y: -236, width: 200, height: 266)
+    /// Height of the row of jars before it is scaled.
+    static let trayHeight: CGFloat = 116
 
-    func prepare(size: CGSize, safeBottom: CGFloat, scale: CGFloat) {
+    func prepare(size: CGSize, safeBottom: CGFloat, scale: CGFloat, next: Drink) async {
         guard size.width > 1, size.height > 1, size != paintedFor else { return }
-        paintedFor = size
-        let f = StageFrame(width: size.width, height: size.height, safeBottom: safeBottom)
-        let full = scale * f.unit
-        let prop = full * f.k * 1.2
+        let unit = min(size.width / 390, size.height / 640)
+        let type = clamp(min(unit, size.height / 844), 1, 1.35)
+        let new = StageFrame(
+            width: size.width, height: size.height, safeBottom: safeBottom, trayPoints: Self.trayHeight * type
+        )
 
-        var painted: [String: Image] = [:]
-        painted["street"] = paint(f.vw, f.vh, scale: 1, blur: 9) { drawStreet($0, f.vw, f.vh, f.edge, f.k) }
-        painted["table"] = paint(f.vw, f.vh, scale: full) { p in
-            drawPlanks(p, f.vw, f.vh, f.edge)
-            p.save()
-            p.translate(f.cx, f.base)
-            p.scale(f.k, f.k)
-            drawTableProps(p)
-            p.restore()
-        }
-        painted["light"] = paint(f.vw, f.vh, scale: 1) { drawLight($0, f.vw, f.vh) }
-        painted["kettle"] = paint(204, 168, scale: prop) { p in
-            p.translate(14, 92)
-            drawKettle(p)
-        }
-        painted["phin"] = paint(208, 184, scale: prop) { p in
-            p.translate(104, 138)
-            drawPhinBody(p)
-        }
-        painted["lid"] = paint(168, 82, scale: prop) { p in
-            p.translate(84, 40)
-            drawPhinLid(p)
-        }
-        painted["grounds"] = paint(144, 64, scale: prop) { p in
-            p.translate(72, 32)
-            drawGrounds(p)
-        }
-        images = painted
-        frame = f
-
-        if portraits.isEmpty {
+        // The menu first, because that is what the player sees first.
+        let density = scale * type
+        if density != menuDensity {
+            async let small = Self.engrave(glassEtchings(Self.menuSize), density: density)
+            async let large = Self.engrave(glassEtchings(1), density: density)
+            let (menuPrints, bigPrints) = await (small, large)
+            guard !Task.isCancelled else { return }
+            menuDensity = density
+            heroPrints = bigPrints
+            heroes = [:]
+            var painted: [String: Image] = [:]
             for drink in DrinkMenu.drinks {
-                portraits[drink.id] = paint(Self.portraitSize.width, Self.portraitSize.height, scale: 2) { p in
-                    p.translate(Self.portraitSize.width / 2, Self.portraitSize.height - 18)
-                    drawFinishedDrink(p, drink)
+                painted[drink.id] = paint(Self.glassBox, scale: density, size: Self.menuSize, prints: menuPrints) { pen in
+                    drawFinishedDrink(pen, drink, Self.menuSize)
                 }
             }
+            portraits = painted
+        }
+        paintedFor = size
+        self.safeBottom = safeBottom
+        typeScale = type
+        frame = new
+        makeHero(for: next)
+
+        let stage = await Self.engrave(stageEtchings(), density: scale * new.unit * new.q)
+        guard paintedFor == size else { return }
+        prints = stage
+    }
+
+    /// The large glass beside the next order.
+    func makeHero(for drink: Drink) {
+        guard heroes[drink.id] == nil, !heroPrints.isEmpty else { return }
+        heroes[drink.id] = paint(Self.heroBox, scale: menuDensity, size: 1, prints: heroPrints) { pen in
+            pen.stamp("shade")
+            drawFinishedDrink(pen, drink, 1)
         }
     }
 
     private func paint(
-        _ width: CGFloat, _ height: CGFloat, scale: CGFloat, blur: CGFloat = 0, draw: @escaping (Pen) -> Void
+        _ box: CGRect, scale: CGFloat, size: CGFloat, prints: [String: Print], draw: @escaping (Pen) -> Void
     ) -> Image? {
-        let canvas = Canvas { context, _ in draw(Pen(context)) }
-            .frame(width: width, height: height)
-            .blur(radius: blur, opaque: blur > 0)
+        let canvas = Canvas { context, _ in
+            let pen = Pen(context, prints: prints)
+            pen.scale(size, size)
+            pen.translate(-box.minX, -box.minY)
+            pen.layer(draw)
+        }
+        .frame(width: box.width * size, height: box.height * size)
         let renderer = ImageRenderer(content: canvas)
         renderer.scale = scale
         guard let picture = renderer.cgImage else { return nil }
         return Image(decorative: picture, scale: scale)
+    }
+
+    private struct Plate: @unchecked Sendable {
+        let name: String
+        let picture: CGImage
+        let box: CGRect
+    }
+
+    /// `density` is the number of pixels for each unit of the page.
+    private nonisolated static func engrave(_ list: [Etching], density: CGFloat) async -> [String: Print] {
+        await withTaskGroup(of: Plate?.self) { group in
+            for (index, etching) in list.enumerated() {
+                group.addTask(priority: .userInitiated) { plate(etching, seed: 101 + index * 7, density: density) }
+            }
+            var prints: [String: Print] = [:]
+            for await plate in group {
+                guard let plate else { continue }
+                prints[plate.name] = Print(image: Image(decorative: plate.picture, scale: 1), box: plate.box)
+            }
+            return prints
+        }
+    }
+
+    private nonisolated static func plate(_ etching: Etching, seed: Int, density: CGFloat) -> Plate? {
+        let ink = Ink(seed, etching.s)
+        etch(ink, etching.name)
+
+        let pixels = etching.s * density
+        let width = Int((etching.w * pixels).rounded(.up))
+        let height = Int((etching.h * pixels).rounded(.up))
+        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: density, y: -density)
+        context.translateBy(x: -etching.x * etching.s, y: -etching.y * etching.s)
+        if etching.pale {
+            context.setFillColor(red: 244 / 255, green: 236 / 255, blue: 219 / 255, alpha: 1)
+        } else {
+            context.setFillColor(red: 35 / 255, green: 23 / 255, blue: 18 / 255, alpha: 1)
+        }
+        for shape in ink.shapes {
+            context.addLines(between: shape.map { CGPoint(x: $0.x, y: $0.y) })
+            context.fillPath()
+        }
+        for blot in ink.blots {
+            context.fillEllipse(in: CGRect(x: blot.x - blot.r, y: blot.y - blot.r, width: blot.r * 2, height: blot.r * 2))
+        }
+        guard let picture = context.makeImage() else { return nil }
+        let box = CGRect(x: etching.x, y: etching.y, width: CGFloat(width) / pixels, height: CGFloat(height) / pixels)
+        return Plate(name: etching.name, picture: picture, box: box)
     }
 }

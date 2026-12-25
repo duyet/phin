@@ -8,32 +8,48 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            Form {
+            List {
                 Section {
                     Toggle("Sound", isOn: $model.soundOn)
                     Toggle("Haptics", isOn: $model.hapticsOn)
-                } footer: {
-                    Text("Sound follows the silent switch and plays along with your own music.")
+                    note("Sound follows the silent switch and plays along with your own music.")
                 }
+                .row()
                 Section {
-                    LabeledContent("Cups made", value: model.progress.cups.formatted())
-                    LabeledContent("Stars", value: "\(model.progress.totalStars) of 36")
+                    value("Cups made", model.progress.cups.formatted())
+                    value("Stars", "\(model.progress.totalStars) of 36")
                     Button("Reset progress", role: .destructive) { asksToReset = true }
+                        .foregroundStyle(Theme.copper)
                 }
+                .row()
                 Section {
-                    Link("Privacy policy", destination: Links.privacy)
-                    Link("Support", destination: Links.support)
-                    LabeledContent("Version", value: version)
-                } footer: {
-                    Text("Phin has no ads, no accounts and no tracking. Your progress stays on this device.")
+                    link("Privacy policy", Links.privacy)
+                    link("Support", Links.support)
+                    value("Version", version)
+                    note("Phin has no ads, no accounts and no tracking. Your progress stays on this device.")
                 }
+                .row()
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background { Theme.paper.ignoresSafeArea() }
+            .typeset(.regular, 19)
+            .foregroundStyle(Theme.ink)
             .tint(Theme.leaf)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.paper, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Settings")
+                        .typeset(.bold, 24, grows: false)
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button { dismiss() } label: {
+                        Text("Done").typeset(.bold, 19, grows: false).foregroundStyle(Theme.ink)
+                    }
                 }
             }
             .confirmationDialog("Reset progress?", isPresented: $asksToReset, titleVisibility: .visible) {
@@ -44,8 +60,35 @@ struct SettingsView: View {
         }
     }
 
+    private func value(_ name: String, _ words: String) -> some View {
+        LabeledContent {
+            Text(words).typeset(.bold, 19).foregroundStyle(Theme.ink)
+        } label: {
+            Text(name)
+        }
+    }
+
+    private func link(_ name: String, _ address: URL) -> some View {
+        Link(destination: address) { Text(name).underline() }
+            .foregroundStyle(Theme.ink)
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words)
+            .typeset(.italic, 16)
+            .padding(.bottom, 14)
+            .listRowSeparator(.hidden, edges: .bottom)
+    }
+
     private var version: String {
         let info = Bundle.main.infoDictionary
         return info?["CFBundleShortVersionString"] as? String ?? ""
+    }
+}
+
+private extension View {
+    func row() -> some View {
+        listRowBackground(Theme.paper)
+            .listRowSeparatorTint(Theme.ink)
     }
 }

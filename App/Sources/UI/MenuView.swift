@@ -4,143 +4,179 @@ import SwiftUI
 struct MenuView: View {
     @Environment(GameModel.self) private var model
     @Environment(ArtStore.self) private var art
+    @Environment(\.typeScale) private var typeScale
     @State private var showsSettings = false
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)]
+    /// Words keep to a column in the middle of a wide screen.
+    private static let columnWidth: CGFloat = 800
+    private static let margin: CGFloat = 20
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                header
-                nextOrder
-                modePicker
-                LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(DrinkMenu.drinks) { drink in
-                        DrinkCard(
-                            drink: drink,
-                            portrait: art.portraits[drink.id],
-                            isUnlocked: model.progress.isUnlocked(drink),
-                            stars: model.progress.bestStars(for: drink)
-                        ) {
-                            model.start(drink)
-                        }
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let column = min(width, Self.columnWidth)
+            ScrollView {
+                VStack(spacing: 0) {
+                    header.frame(width: column)
+                    nextOrder(width: width, column: column)
+                    VStack(spacing: 0) {
+                        modePicker
+                        drinks(columns: column > 600 ? 4 : 2)
+                        ownDrink
                     }
+                    .padding(.horizontal, Self.margin)
+                    .frame(width: column)
+                    .padding(.bottom, 28)
                 }
-                ownDrink
+                .frame(width: width)
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 28)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
-        .background { backdrop }
+        .background { Theme.paper.ignoresSafeArea() }
+        .foregroundStyle(Theme.ink)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .sheet(isPresented: $showsSettings) { SettingsView() }
-    }
-
-    private var backdrop: some View {
-        ZStack {
-            Theme.paper
-            if let street = art.images["street"] {
-                street.resizable().scaledToFill()
-            }
-            Theme.paper.opacity(0.35)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+        .sheet(isPresented: $showsSettings) { SettingsView().environment(\.typeScale, 1) }
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: -4 * typeScale) {
                 Text("Phin")
-                    .font(.system(size: 46, weight: .bold, design: .serif))
+                    .typeset(.bold, 58)
                     .accessibilityAddTraits(.isHeader)
                 Text("Slow coffee, one drop at a time")
-                    .font(.system(.subheadline, design: .serif))
+                    .typeset(.italic, 17)
             }
-            .foregroundStyle(Theme.espresso)
             Spacer()
-            Button { showsSettings = true } label: { RoundIcon(name: "gearshape.fill") }
+            Button { showsSettings = true } label: { MarkLabel(draw: etchCog) }
                 .accessibilityLabel("Settings")
         }
-        .padding(.top, 10)
+        .padding(.horizontal, Self.margin)
+        .padding(.bottom, 16)
     }
 
-    private var nextOrder: some View {
+    /// The next order on a block of colour, with its glass half on the block.
+    private func nextOrder(width: CGFloat, column: CGFloat) -> some View {
         let drink = model.progress.nextDrink
-        return HStack(spacing: 14) {
-            Portrait(image: art.portraits[drink.id])
-                .frame(width: 84, height: 120)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Next order")
-                    .font(.system(.caption, design: .serif).weight(.semibold))
-                    .foregroundStyle(Theme.copper)
-                Text(drink.name)
-                    .font(.system(.title2, design: .serif).weight(.bold))
-                    .foregroundStyle(Theme.espresso)
-                Text(drink.english)
-                    .font(.system(.footnote, design: .serif))
-                    .foregroundStyle(Theme.cocoa)
-                Button("Make it") { model.start(drink) }
-                    .buttonStyle(FilledButtonStyle())
-                    .accessibilityIdentifier("next-order")
-                    .accessibilityLabel("Make \(drink.name)")
-                    .padding(.top, 4)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+        let side = (width - column) / 2
+        // The axis of the glass, where the block ends.
+        let axis = width - side - 98 * typeScale
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Next order")
+                .typeset(.italic, 17)
+            Text(drink.name)
+                .typeset(.bold, 33)
+                .lineSpacing(-4)
+                .minimumScaleFactor(0.7)
+            Text(drink.english)
+                .typeset(.regular, 16)
+                .padding(.top, 4)
+            Spacer(minLength: 14)
+            Button("Make it") { model.start(drink) }
+                .buttonStyle(BlockButtonStyle())
+                .accessibilityIdentifier("next-order")
+                .accessibilityLabel("Make \(drink.name)")
+                .frame(width: 164 * typeScale)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .frame(width: 176 * typeScale, alignment: .leading)
+        .padding(.vertical, 18)
+        .frame(minHeight: 258 * typeScale)
+        .padding(.leading, side + Self.margin)
+        .frame(width: width, alignment: .leading)
+        .background {
+            ZStack(alignment: .topLeading) {
+                GridPaper(step: 14 * typeScale)
+                Theme.milk.frame(width: axis)
+                if let hero = art.heroes[drink.id] {
+                    let box = ArtStore.heroBox
+                    hero.resizable()
+                        .frame(width: box.width * typeScale, height: box.height * typeScale)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .offset(x: axis + box.minX * typeScale, y: 12 * typeScale)
+                }
+            }
+            .frame(width: width, alignment: .leading)
+            .clipped()
+            .accessibilityHidden(true)
+        }
+        .overlay(alignment: .top) { Rule() }
+        .overlay(alignment: .bottom) { Rule() }
+        .task(id: drink.id) { art.makeHero(for: drink) }
     }
 
     private var modePicker: some View {
-        @Bindable var model = model
-        return VStack(spacing: 8) {
-            Picker("Mode", selection: $model.mode) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
                 ForEach(GameModel.Mode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+                    let chosen = model.mode == mode
+                    Button { model.mode = mode } label: {
+                        Text(mode.title)
+                            .typeset(chosen ? .bold : .regular, 19)
+                            .foregroundStyle(chosen ? Theme.light : Theme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 44 * typeScale)
+                            .paperFrame(chosen ? Theme.ink : Theme.paper)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
                 }
             }
-            .pickerStyle(.segmented)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Mode")
             Text(model.mode == .cafe ? "Follow the recipe and earn up to three stars." : "No scores. Just make coffee.")
-                .font(.system(.footnote, design: .serif))
-                .foregroundStyle(Theme.cocoa)
+                .typeset(.regular, 16)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .card(padding: 12)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+    }
+
+    /// The menu, ruled like a printed table.
+    private func drinks(columns count: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 0) {
+            ForEach(Array(DrinkMenu.drinks.enumerated()), id: \.element.id) { index, drink in
+                DrinkCell(
+                    drink: drink,
+                    portrait: art.portraits[drink.id],
+                    isUnlocked: model.progress.isUnlocked(drink),
+                    stars: model.progress.bestStars(for: drink)
+                ) {
+                    model.start(drink)
+                }
+                .overlay(alignment: .top) { Rule() }
+                .overlay(alignment: .leading) {
+                    if index % count != 0 { Theme.ink.frame(width: Theme.rule) }
+                }
+            }
+        }
     }
 
     private var ownDrink: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Make your own")
-                .font(.system(.title3, design: .serif).weight(.bold))
-                .foregroundStyle(Theme.espresso)
+        VStack(alignment: .leading, spacing: 6) {
+            Rule()
+            HStack(alignment: .center, spacing: 8) {
+                Text("Make your own")
+                    .typeset(.bold, 26)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                JarIcon(ingredient: .condensedMilk, size: 0.56)
+                JarIcon(ingredient: .ice, size: 0.56)
+            }
+            .padding(.top, 12)
             Text("All ten ingredients, no recipe.")
-                .font(.system(.footnote, design: .serif))
-                .foregroundStyle(Theme.cocoa)
+                .typeset(.regular, 16)
             Button("Start a cup") { model.start(nil) }
-                .buttonStyle(FilledButtonStyle(color: Theme.leaf))
+                .buttonStyle(BlockButtonStyle(solid: false))
                 .accessibilityIdentifier("own-drink")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-}
-
-private struct Portrait: View {
-    let image: Image?
-
-    var body: some View {
-        if let image {
-            image.resizable().scaledToFit().accessibilityHidden(true)
-        } else {
-            Color.clear
+                .frame(maxWidth: 360 * typeScale)
+                .padding(.top, 10)
         }
     }
 }
 
-private struct DrinkCard: View {
+/// A drink is only the outline of a glass until it opens.
+private struct DrinkCell: View {
+    @Environment(\.typeScale) private var typeScale
     let drink: Drink
     let portrait: Image?
     let isUnlocked: Bool
@@ -149,29 +185,21 @@ private struct DrinkCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Portrait(image: portrait)
-                    .frame(height: 118)
-                    .saturation(isUnlocked ? 1 : 0)
-                    .opacity(isUnlocked ? 1 : 0.35)
-                    .overlay {
-                        if !isUnlocked {
-                            Image(systemName: "lock.fill")
-                                .font(.title2)
-                                .foregroundStyle(Theme.cocoa)
-                        }
-                    }
+            VStack(spacing: 5) {
+                glass
                 Text(drink.name)
-                    .font(.system(.headline, design: .serif))
-                    .foregroundStyle(Theme.espresso)
+                    .typeset(.bold, 17)
+                    .foregroundStyle(isUnlocked ? Theme.ink : Theme.soft)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 4)
                 Stars(count: stars)
                     .opacity(isUnlocked ? 1 : 0)
             }
+            .padding(.bottom, 16)
             .frame(maxWidth: .infinity)
-            .card(padding: 12)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isUnlocked)
@@ -180,5 +208,36 @@ private struct DrinkCard: View {
         .accessibilityLabel("\(drink.name), \(drink.english)")
         .accessibilityValue(isUnlocked ? "\(stars) of 3 stars" : "Locked. Make the drink before it to open it.")
         .accessibilityAction { if isUnlocked { action() } }
+    }
+
+    private var glass: some View {
+        let box = ArtStore.glassBox
+        let size = ArtStore.menuSize
+        let width = box.width * size
+        let height = box.height * size
+        return ZStack {
+            if isUnlocked {
+                if let portrait {
+                    portrait.resizable().frame(width: width * typeScale, height: height * typeScale)
+                }
+            } else {
+                Engraved(width: width, height: height, size: size) { ink in
+                    ink.at(0, -(box.minY + box.height / 2), 1, 0)
+                    etchGlass(ink, false)
+                    ink.back()
+                }
+                Engraved(width: 40, height: 40, draw: etchLock)
+            }
+        }
+        .padding(.top, 2)
+        .background(alignment: .leading) {
+            if isUnlocked {
+                // From the edge of the cell to just left of the axis.
+                Theme.leaf
+                    .frame(width: 76 * typeScale, height: 142 * typeScale)
+                    .offset(x: -37 * typeScale)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

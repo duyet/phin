@@ -28,9 +28,10 @@ struct RootView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: model.stage == nil)
             .task(id: size) {
-                art.prepare(size: size, safeBottom: insets.bottom, scale: displayScale)
+                await art.prepare(size: size, safeBottom: insets.bottom, scale: displayScale, next: model.progress.nextDrink)
             }
         }
+        .environment(\.typeScale, art.typeScale)
         .preferredColorScheme(.light)
         .statusBarHidden(model.isClean)
         .persistentSystemOverlays(model.isClean ? .hidden : .automatic)

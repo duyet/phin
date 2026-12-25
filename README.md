@@ -10,6 +10,9 @@ phin, pour the water, put the lid on, and watch it drip.
 - No ads, no accounts, no tracking, no network calls, no third-party SDKs
 
 All art is drawn in code and all sounds are made by a script in this repository.
+The art looks like a printed engraving: one ink on flat colour, with tone made only
+from the swell of a line or the spacing of dots. The type is Old Standard TT, under
+the SIL Open Font License (`App/Resources/Fonts/OFL.txt`).
 
 ## Build
 
@@ -32,7 +35,7 @@ swift test --package-path Packages/PhinCore
 | Path | What it is |
 |---|---|
 | `Packages/PhinCore` | Rules: recipes, brewing steps, score, progress. No Apple UI frameworks. |
-| `App/Sources/Art` | Drawing code. `Pen.swift` is a small canvas-style pen over `GraphicsContext`. |
+| `App/Sources/Art` | Drawing code. `Engraver.swift` makes lines and dots, `Etchings.swift` holds every object, `StageArt.swift` puts them together for each step. `ArtStore.swift` engraves the still parts once and keeps them as images; `Pen.swift` is a small canvas-style pen over `GraphicsContext` for what moves. |
 | `App/Sources/Game` | `Stage.swift` moves things on the table; `GameModel.swift` ties it to the views. |
 | `App/Sources/UI` | SwiftUI screens. |
 | `App/Sources/Audio` | Sound and haptics. |
@@ -47,12 +50,13 @@ swift test --package-path Packages/PhinCore
 ```sh
 cd tools/preview && npm ci
 node stage.mjs trung      # plays a cup, saves pictures to tools/preview/out
+node menu.mjs             # draws the finished drinks, the jars and the marks
 node icon.mjs             # draws the app icon
 ```
 
 The preview reads the real Swift files, but it only understands the plain style
-used in `App/Sources/Art` and `Stage.swift`: explicit types, explicit `self`, and
-no trailing closures. Keep that style when you change those files.
+used in `App/Sources/Art` and `Stage.swift`: explicit types, explicit `self`,
+closures on one line with typed arguments, and no trailing closures. Keep that style when you change those files.
 
 ## Continuous integration
 

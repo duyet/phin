@@ -66,6 +66,7 @@ jobs:
       - name: Walk through an order on iPhone
         run: |
           set -o pipefail
+          xcrun simctl bootstatus 'iPhone 18 Pro Max' -b
           xcodebuild test-without-building \
             -project Phin.xcodeproj -scheme Phin \
             -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' \
@@ -76,6 +77,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
+          # Two simulators at once are too much for the runner: the iPad then takes
+          # ten minutes to start and is too slow to answer the test.
+          xcrun simctl shutdown all
+          xcrun simctl bootstatus 'iPad Pro 13-inch (M5)' -b
           xcodebuild test-without-building \
             -project Phin.xcodeproj -scheme Phin \
             -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' \
@@ -88,18 +93,22 @@ jobs:
           for device in iphone ipad; do
             [ -d "build/$device.xcresult" ] || continue
             xcrun xcresulttool export attachments \
-              --path "build/$device.xcresult" --output-path "build/screenshots/$device"
+              --path "build/$device.xcresult" --output-path "build/attachments/$device"
           done
-          # The export uses random file names; the manifest has the real ones.
+          # Keep only the pictures. The export uses random file names and the manifest has
+          # the real ones, which may hold characters that an artifact cannot.
+          mkdir -p build/screenshots
           python3 - <<'PY'
-          import json, pathlib
-          for manifest in pathlib.Path("build/screenshots").glob("*/manifest.json"):
+          import json, pathlib, re, shutil
+          for manifest in pathlib.Path("build/attachments").glob("*/manifest.json"):
+              folder = pathlib.Path("build/screenshots") / manifest.parent.name
+              folder.mkdir(parents=True, exist_ok=True)
               for test in json.loads(manifest.read_text()):
                   for item in test.get("attachments", []):
                       file = manifest.parent / item["exportedFileName"]
                       name = item.get("suggestedHumanReadableName") or file.name
-                      if file.exists():
-                          file.rename(manifest.parent / name.replace("/", "-"))
+                      if file.suffix.lower() == ".png" and file.exists():
+                          shutil.copy(file, folder / re.sub(r"[^A-Za-z0-9._-]+", "-", name))
           PY
           ls -R build/screenshots || true
 

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCanvas, Path2D } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts, Path2D } from '@napi-rs/canvas';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -15,9 +15,8 @@ const FILES = [
   'Packages/PhinCore/Sources/PhinCore/DrinkMenu.swift',
   'Packages/PhinCore/Sources/PhinCore/BrewSession.swift',
   'App/Sources/Game/Stage.swift',
-  'App/Sources/Art/Props.swift',
-  'App/Sources/Art/Scenery.swift',
-  'App/Sources/Art/CupArt.swift',
+  'App/Sources/Art/Engraver.swift',
+  'App/Sources/Art/Etchings.swift',
   'App/Sources/Art/StageArt.swift',
 ];
 
@@ -30,19 +29,21 @@ export function transpile(source) {
   const statics = [];
   for (let line of source.split('\n')) {
     line = line.replace(/(^|\s)\/\/.*$/, '');
-    if (/^\s*import /.test(line) || /^\s*@discardableResult\s*$/.test(line)) continue;
+    if (/^\s*(import|typealias) /.test(line) || /^\s*@discardableResult\s*$/.test(line)) continue;
     line = line.replace(/\b(public |private |fileprivate |internal\(set\) |mutating |final |override )/g, '');
     const inType = scopes[scopes.length - 1]?.kind === 'type' || scopes[scopes.length - 1]?.kind === 'enum';
     const top = scopes[scopes.length - 1];
     let m;
 
+    // Closures on one line, with typed arguments.
+    line = line.replace(/\{ \(([^()]*)\) -> [\w[\]]+ in (.*?) \}(?=[),]|$)/g, (_, list, body) => `((${params(list)}) => (${body}))`);
     // Numbers, literals and small idioms.
     line = line.replace(/(\d)_(\d)/g, '$1$2')
       .replace(/(\S+)\.removeAll \{ (.*) \}/, (_, a, body) => `${a} = ${a}.filter(($0) => !(${body}))`)
       .replace(/\.sort \{ \$0\.(\w+) < \$1\.\1 \}/, '.sort((a, b) => a.$1 - b.$1)')
       .replace(/\.(filter|first) \{ (.*?) \}/g, (_, f, body) => `.${f === 'first' ? 'find' : 'filter'}(($0) => ${body})`)
       .replace(/\.truncatingRemainder\(dividingBy: (\w+)\)/, ' % $1')
-      .replace(/\.removeFirst\(\)/g, '.shift()').replace(/\.append\(/g, '.push(').replace(/\.contains\(/g, '.includes(')
+      .replace(/\.removeFirst\(\)/g, '.shift()').replace(/\.removeLast\(\)/g, '.pop()').replace(/\.append\(/g, '.push(').replace(/\.contains\(/g, '.includes(')
       .replace(/\.count\b/g, '.length').replace(/(\S+)\.isEmpty\b/g, '$1.length === 0')
       .replace(/(!?)([\w.]+)\.length === 0/g, (_, n, a) => (n ? `${a}.length !== 0` : `${a}.length === 0`))
       .replace(/ == /g, ' === ').replace(/ != nil/g, ' != null').replace(/ === nil/g, ' == null').replace(/\bnil\b/g, 'null')
@@ -75,7 +76,7 @@ export function transpile(source) {
         .replace(/^(\s*)(\} else )?if ([^(].*|\(.*) \{$/, (all, a, b, c) => (/^\(\(\w+ = /.test(c) || /^\(/.test(c) && /\) != null\)$/.test(c) ? all : `${a}${b || ''}if (${c}) {`))
         .replace(/^(\s*)if (.*?) \{ (.*) \}$/, (all, a, c, d) => (/^\(!/.test(c) ? all : `${a}if (${c}) { ${d} }`))
         .replace(/^(\s*)while (.*) \{$/, '$1while ($2) {')
-        .replace(/^(\s*)for (\w+) in 0\.\.<(.*?) \{(.*)$/, (_, a, v, n, rest) => { const i = v === '_' ? `_${out.length}` : v; return `${a}for (let ${i} = 0; ${i} < ${n}; ${i}++) {${rest}`; })
+        .replace(/^(\s*)for (\w+) in (\d+)\.\.<(.*?) \{(.*)$/, (_, a, v, from, n, rest) => { const i = v === '_' ? `_${out.length}` : v; return `${a}for (let ${i} = ${from}; ${i} < ${n}; ${i}++) {${rest}`; })
         .replace(/^(\s*)for (\w+) in (\w+) where (.*) \{$/, '$1for (const $2 of $3) if ($4) {')
         .replace(/^(\s*)for (\w+) in (.*?)( \{.*)$/, '$1for (const $2 of $3)$4')
         .replace(/^(\s*)switch (.*) \{$/, '$1switch ($2) { case undefined:')
@@ -105,32 +106,33 @@ export function transpile(source) {
   return out.join('\n');
 }
 
+for (const face of ['Regular', 'Italic', 'Bold']) GlobalFonts.registerFromPath(path.join(root, `App/Resources/Fonts/OldStandardTT-${face}.ttf`), `Old ${face}`);
+
+/** The same pen as App/Sources/Art/Pen.swift. */
 class Pen {
-  constructor(ctx, images = {}) { this.c = ctx; this.images = images; this.path = new Path2D(); }
+  constructor(ctx, prints = {}) { this.c = ctx; this.prints = prints; this.path = new Path2D(); }
   save() { this.c.save(); } restore() { this.c.restore(); }
   translate(x, y) { this.c.translate(x, y); } rotate(a) { this.c.rotate(a); } scale(x, y) { this.c.scale(x, y); }
   alpha(a) { this.c.globalAlpha *= Math.min(1, Math.max(0, a)); }
-  multiply() { this.c.globalCompositeOperation = 'multiply'; } screen() { this.c.globalCompositeOperation = 'screen'; }
+  layer(draw) {
+    const { width, height } = this.c.canvas, sheet = createCanvas(width, height), ctx = sheet.getContext('2d');
+    ctx.setTransform(this.c.getTransform());
+    draw(new Pen(ctx, this.prints));
+    this.c.save(); this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.drawImage(sheet, 0, 0); this.c.restore();
+  }
   begin() { this.path = new Path2D(); }
   move(x, y) { this.path.moveTo(x, y); } line(x, y) { this.path.lineTo(x, y); }
-  quad(...a) { this.path.quadraticCurveTo(...a); } cubic(...a) { this.path.bezierCurveTo(...a); }
   arc(x, y, rx, ry, a0, a1, back) { if (rx > 0.001 && ry > 0.001) this.path.ellipse(x, y, rx, ry, 0, a0, a1, back); }
   close() { this.path.closePath(); }
-  ell(x, y, rx, ry) { this.begin(); this.path.ellipse(x, y, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2); }
-  ellArc(x, y, rx, ry, a0, a1) { this.begin(); this.arc(x, y, rx, ry, a0, a1, false); }
-  roundRect(x, y, w, h, r) { this.begin(); this.path.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); }
-  ink(shade) {
-    if (typeof shade === 'string') return shade;
-    const g = shade.line ? this.c.createLinearGradient(...shade.line) : this.c.createRadialGradient(...shade.round);
-    shade.stops.forEach(([at, c]) => g.addColorStop(at, c));
-    return g;
-  }
-  fill(shade) { this.c.fillStyle = this.ink(shade); this.c.fill(this.path); }
-  fillRect(x, y, w, h, shade) { this.c.fillStyle = this.ink(shade); this.c.fillRect(x, y, w, h); }
-  stroke(shade, w) { this.c.lineCap = 'butt'; this.c.lineJoin = 'miter'; this.c.strokeStyle = this.ink(shade); this.c.lineWidth = w; this.c.stroke(this.path); }
-  strokeRound(shade, w) { this.c.lineCap = 'round'; this.c.lineJoin = 'round'; this.c.strokeStyle = this.ink(shade); this.c.lineWidth = w; this.c.stroke(this.path); }
+  oval(x, y, rx, ry) { this.path.moveTo(x + Math.abs(rx), y); this.path.ellipse(x, y, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2); }
+  ell(...a) { this.begin(); this.oval(...a); }
+  rect(x, y, w, h) { this.begin(); this.path.rect(x, y, w, h); }
+  fill(shade) { this.c.fillStyle = shade; this.c.fill(this.path); }
+  clear() { this.c.save(); this.c.globalCompositeOperation = 'destination-out'; this.fill('#000'); this.c.restore(); }
+  stroke(shade, w) { this.c.strokeStyle = shade; this.c.lineWidth = w; this.c.stroke(this.path); }
   clip() { this.c.clip(this.path); }
-  image(name, x, y, w, h) { if (this.images[name]) this.c.drawImage(this.images[name], x, y, w, h); }
+  stamp(name) { const p = this.prints[name]; if (!p) throw new Error(`no print called ${name}`); this.c.drawImage(p.canvas, p.x, p.y, p.w, p.h); }
+  text(words, x, y, size, shade) { this.c.font = `${size}px "Old Italic"`; this.c.fillStyle = shade; this.c.fillText(words, x, y); return this.c.measureText(words).width; }
 }
 
 class Dice {
@@ -142,23 +144,18 @@ class Dice {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  pick(n) { return Math.min(n - 1, Math.floor(this.next() * n)); }
 }
 
 const PRELUDE = `
 const pi = Math.PI, tau = Math.PI * 2;
-const { abs, min, max, exp } = Math;
+const { abs, min, max, exp, ceil } = Math;
 const sine = Math.sin, cosine = Math.cos, root = Math.sqrt, power = Math.pow, distance = Math.hypot, angleOf = Math.atan2;
 const CGFloat = (x) => x, Double = (x) => x, Int = Math.trunc;
 const clamp = (x, a, b) => min(b, max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const approach = (v, goal, speed, dt) => goal + (v - goal) * exp(-speed * dt);
 const rnd = (a, b) => a + Math.random() * (b - a);
-const rgba = (r, g, b, a) => { if (![r, g, b, a].every(Number.isFinite)) throw new Error('bad colour ' + [r, g, b, a]); return 'rgba(' + [r, g, b].map((x) => clamp(Math.round(x), 0, 255)).join(',') + ',' + clamp(a, 0, 1).toFixed(4) + ')'; };
-const hex = (v) => rgba((v >> 16) & 255, (v >> 8) & 255, v & 255, 1);
-const s = (at, c) => [at, c];
-const linear = (x0, y0, x1, y1, stops) => ({ line: [x0, y0, x1, y1], stops });
-const radial = (x, y, r0, r1, stops) => ({ round: [x, y, r0, x, y, r1], stops });
+const hex = (v) => '#' + v.toString(16).padStart(6, '0');
 const makeDrink = Object;
 `;
 
@@ -169,43 +166,31 @@ export function load() {
   code = code.replace(new RegExp(`(?<![\\w.])(${types.join('|')})\\(`, 'g'), 'new $1(');
   // Steps are compared by order, so they become numbers.
   code = code.replace(/"(scoop|bloom|fill|drip|add|stir|served)"(?!\s*:\s*return "[A-Z])/g, 'BrewStep.$1').replace(/cues\.push\(BrewStep\.served\)/g, 'cues.push("served")');
-  const names = [...code.matchAll(/^\s*function (\w+)/gm)].map((m) => m[1]).concat(types.filter((t) => t !== 'Dice'));
+  const names = [...code.matchAll(/^function (\w+)/gm)].map((m) => m[1]).concat(types.filter((t) => t !== 'Dice'));
   if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, code);
-  return new Function('Dice', `${PRELUDE}\nvar layer, kind;\n${code}\nreturn { ${names.join(', ')} };`)(Dice);
+  return new Function('Dice', `${PRELUDE}\nvar layer, kind;\n${code}\nreturn { barShare, cutTop, bedAt: (g) => lerp(58, 30, g), ${names.join(', ')} };`)(Dice);
 }
 
 export const game = load();
 export { Pen, createCanvas };
 
-const paint = (w, h, scale, draw) => {
-  const c = createCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
-  const ctx = c.getContext('2d');
-  ctx.scale(scale, scale);
-  draw(new Pen(ctx));
-  return c;
-};
-const blurred = (canvas, radius) => {
-  const c = createCanvas(canvas.width, canvas.height), ctx = c.getContext('2d');
-  ctx.drawImage(canvas, 0, 0);
-  ctx.filter = `blur(${radius}px)`;
-  ctx.drawImage(canvas, 0, 0);
-  return c;
-};
+Number.prototype.rounded = function (way) { return way === 'up' ? Math.ceil(this) : way === 'down' ? Math.floor(this) : Math.round(this); };
 
-/** The same pictures that ArtStore paints in the app. */
-export function paintImages(frame, scale = 2) {
-  const prop = scale * 1.2;
-  const { vw, vh, base, cx, k, edge } = frame;
-  return {
-    street: blurred(paint(vw, vh, 1, (p) => game.drawStreet(p, vw, vh, edge, k)), 9),
-    table: paint(vw, vh, scale, (p) => {
-      game.drawPlanks(p, vw, vh, edge);
-      p.save(); p.translate(cx, base); p.scale(k, k); game.drawTableProps(p); p.restore();
-    }),
-    light: paint(vw, vh, 1, (p) => game.drawLight(p, vw, vh)),
-    kettle: paint(204, 168, prop, (p) => { p.translate(14, 92); game.drawKettle(p); }),
-    phin: paint(208, 184, prop, (p) => { p.translate(104, 138); game.drawPhinBody(p); }),
-    lid: paint(168, 82, prop, (p) => { p.translate(84, 40); game.drawPhinLid(p); }),
-    grounds: paint(144, 64, prop, (p) => { p.translate(72, 32); game.drawGrounds(p); }),
-  };
+/** Fills an engraving in one colour. `density` is pixels for each page unit. */
+export function paintInk(ctx, ink, shade) {
+  ctx.fillStyle = shade;
+  for (const shape of ink.shapes) { ctx.beginPath(); shape.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.fill(); }
+  for (const b of ink.blots) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
+}
+
+/** The same pictures that ArtStore engraves in the app. */
+export function prints(list, density) {
+  return Object.fromEntries(list.map((e, i) => {
+    const ink = new game.Ink(101 + i * 7, e.s), d = e.s * density;
+    game.etch(ink, e.name);
+    const canvas = createCanvas(Math.ceil(e.w * d), Math.ceil(e.h * d)), ctx = canvas.getContext('2d');
+    ctx.translate(-e.x * d, -e.y * d); ctx.scale(density, density);
+    paintInk(ctx, ink, e.pale ? '#F4ECDB' : '#231712');
+    return [e.name, { canvas, x: e.x, y: e.y, w: canvas.width / d, h: canvas.height / d }];
+  }));
 }

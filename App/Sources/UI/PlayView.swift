@@ -3,6 +3,8 @@ import SwiftUI
 
 struct PlayView: View {
     @Environment(GameModel.self) private var model
+    @Environment(ArtStore.self) private var art
+    @Environment(\.typeScale) private var typeScale
     @State private var showsCleanTip = false
 
     var body: some View {
@@ -15,7 +17,8 @@ struct PlayView: View {
                     topBar
                     if model.showsResult, let result = model.result {
                         ResultCard(result: result)
-                            .padding(.top, 12)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 10)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     Spacer(minLength: 0)
@@ -23,34 +26,40 @@ struct PlayView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
             }
-            VStack(spacing: 10) {
-                Spacer()
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
                 if showsCleanTip { tip }
-                if !model.isClean, !model.hint.isEmpty { hint }
                 if model.canAdd {
                     if model.isOwnDrink { ownButtons }
                     TrayView()
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .padding(.bottom, showsHint ? 0 : art.safeBottom)
+                        .background(Theme.milk)
+                        .transition(.move(edge: .bottom))
                 }
+                if showsHint { hint.transition(.move(edge: .bottom)) }
             }
-            .padding(.bottom, 12)
+            .ignoresSafeArea(edges: .bottom)
         }
         .animation(.easeOut(duration: 0.3), value: model.canAdd)
         .animation(.easeOut(duration: 0.3), value: model.showsResult)
         .animation(.easeOut(duration: 0.25), value: model.isClean)
         .animation(.easeOut(duration: 0.25), value: showsCleanTip)
+        .animation(.easeOut(duration: 0.3), value: model.hint.isEmpty)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
+    private var showsHint: Bool { !model.isClean && !model.hint.isEmpty }
+
     private var topBar: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Button { model.leave() } label: { RoundIcon(name: "chevron.left") }
+        HStack(alignment: .top, spacing: 8) {
+            // The left half of the drip is dark.
+            Button { model.leave() } label: { MarkLabel(shade: model.step == .drip ? Theme.light : Theme.ink, draw: etchBack) }
                 .accessibilityLabel("Back to the menu")
                 .accessibilityIdentifier("back")
             Spacer(minLength: 0)
             if model.stage != nil, !model.showsResult { OrderSlip(drink: model.drink) }
             Spacer(minLength: 0)
-            Button { hideControls() } label: { RoundIcon(name: "eye.fill") }
+            Button { hideControls() } label: { MarkLabel(draw: etchEye) }
                 .accessibilityLabel("Clean view")
                 .accessibilityHint("Hides all text and buttons, for recording")
                 .accessibilityIdentifier("clean-view")
@@ -74,37 +83,48 @@ struct PlayView: View {
 
     private var tip: some View {
         Text("Tap the top right corner to bring the buttons back")
-            .font(.system(.footnote, design: .serif))
-            .foregroundStyle(Theme.cream)
+            .typeset(.italic, 16)
+            .foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Theme.espresso.opacity(0.7), in: Capsule())
+            .paperFrame()
+            .padding(.horizontal, 20)
+            .padding(.bottom, art.safeBottom + 14)
             .allowsHitTesting(false)
             .transition(.opacity)
     }
 
+    /// What to do now always stands on the dark bar at the foot.
     private var hint: some View {
-        Text(model.hint)
-            .font(.system(.title3, design: .serif).weight(.semibold))
-            .foregroundStyle(Theme.cream)
+        let height = (art.frame.map { ($0.vh - $0.bar) * $0.unit } ?? 92)
+        return Text(model.hint)
+            .typeset(.regular, 27)
+            .foregroundStyle(Theme.light)
             .multilineTextAlignment(.center)
-            .shadow(color: Theme.espresso.opacity(0.8), radius: 5, y: 1)
-            .padding(.horizontal, 24)
+            .lineLimit(2)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .frame(height: max(48, height - art.safeBottom))
+            .padding(.bottom, art.safeBottom)
+            .background(Theme.ink)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
     private var ownButtons: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             Button("Stir") { model.finishOwnDrink(stir: true) }
-                .buttonStyle(FilledButtonStyle(color: Theme.leaf))
+                .buttonStyle(BlockButtonStyle(solid: false))
                 .accessibilityIdentifier("own-stir")
             Button("Serve") { model.finishOwnDrink(stir: false) }
-                .buttonStyle(FilledButtonStyle())
+                .buttonStyle(BlockButtonStyle())
                 .accessibilityIdentifier("own-serve")
         }
-        .frame(maxWidth: 320)
-        .padding(.horizontal, 16)
+        .frame(maxWidth: 350 * typeScale)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
     }
 
     private func hideControls() {
@@ -120,37 +140,33 @@ struct PlayView: View {
 /// The animated table. One finger does everything.
 private struct StageView: View {
     @Environment(GameModel.self) private var model
-    @Environment(ArtStore.self) private var art
     @GestureState private var isTouching = false
+    @Environment(ArtStore.self) private var art
 
     var body: some View {
-        let stage = model.stage
-        let frame = art.frame
-        let images = art.images
-        let guides = !model.isClean
-        TimelineView(.animation) { timeline in
-            // Capturing the date redraws the canvas on every frame.
-            let date = timeline.date
-            Canvas { context, _ in
-                _ = date
-                guard let stage, let frame else { return }
-                drawStage(Pen(context, images: images), stage, frame, guides)
-            }
+        // The picture changes on every frame, so it is kept apart from the element that
+        // takes touches and speaks to VoiceOver: that one only changes with the hint.
+        ZStack {
+            StagePicture()
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea()
+                .gesture(touch)
+                .onChange(of: isTouching) {
+                    // Also runs when the system cancels the touch.
+                    if !isTouching { model.stage?.release() }
+                }
+                .accessibilityElement()
+                .accessibilityLabel("Phin and glass")
+                .accessibilityValue(model.step == .served ? "Ready" : model.hint)
+                .accessibilityHint(model.step == .served || model.step == .add ? "" : "Double tap to do this step")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { model.stage?.help() }
+                .accessibilityIdentifier("stage")
         }
-        .ignoresSafeArea()
-        .contentShape(Rectangle())
-        .gesture(touch)
-        .onChange(of: isTouching) {
-            // Also runs when the system cancels the touch.
-            if !isTouching { model.stage?.release() }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Phin and glass")
-        .accessibilityValue(model.step == .served ? "Ready" : model.hint)
-        .accessibilityHint(model.step == .served || model.step == .add ? "" : "Double tap to do this step")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { model.stage?.help() }
-        .accessibilityIdentifier("stage")
     }
 
     private var touch: some Gesture {
@@ -167,27 +183,49 @@ private struct StageView: View {
     }
 }
 
+private struct StagePicture: View {
+    @Environment(GameModel.self) private var model
+    @Environment(ArtStore.self) private var art
+
+    var body: some View {
+        let stage = model.stage
+        let frame = art.frame
+        let prints = art.prints
+        let guides = !model.isClean
+        TimelineView(.animation) { timeline in
+            // Capturing the date redraws the canvas on every frame.
+            let date = timeline.date
+            Canvas(opaque: true) { context, _ in
+                _ = date
+                guard let stage, let frame else { return }
+                drawStage(Pen(context, prints: prints), stage, frame, guides)
+            }
+        }
+    }
+}
+
 /// What the customer asked for.
 private struct OrderSlip: View {
     let drink: Drink?
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             Text(drink?.name ?? "Your own drink")
-                .font(.system(.headline, design: .serif))
-                .foregroundStyle(Theme.espresso)
+                .typeset(.bold, 19)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             if let drink {
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     ForEach(drink.ingredients, id: \.self) { ingredient in
-                        JarIcon(ingredient: ingredient, size: 30)
+                        JarIcon(ingredient: ingredient, size: 0.56)
                     }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(Theme.cream.opacity(0.94), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: Theme.espresso.opacity(0.25), radius: 6, y: 3)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 7)
+        .paperFrame()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
@@ -199,63 +237,62 @@ private struct OrderSlip: View {
     }
 }
 
-private struct JarIcon: View {
+/// An ingredient as a small engraving, 64 points square at full size.
+struct JarIcon: View {
     let ingredient: Ingredient
     let size: CGFloat
 
     var body: some View {
-        Canvas { context, _ in
-            let pen = Pen(context)
-            pen.translate(size / 2, size / 2)
-            pen.scale(size / 66, size / 66)
-            drawJar(pen, ingredient)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Engraved(width: 64 * size, height: 64 * size, size: size) { etchJar($0, ingredient) }
     }
 }
 
-/// Jars to tap once the coffee is ready.
+/// Jars to tap once the coffee is ready, in ruled cells.
 private struct TrayView: View {
     @Environment(GameModel.self) private var model
+    @Environment(ArtStore.self) private var art
+    @Environment(\.typeScale) private var typeScale
 
     var body: some View {
         let jars = model.tray
+        let screen = art.frame.map { $0.vw * $0.unit } ?? 390
+        let cell = clamp(screen / CGFloat(jars.count), 78 * typeScale, 128 * typeScale)
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 ForEach(jars, id: \.self) { jar in
-                    jarButton(jar)
+                    jarButton(jar, width: cell)
+                        .overlay(alignment: .leading) {
+                            if jar != jars.first { Theme.ink.frame(width: 1) }
+                        }
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(maxHeight: .infinity)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .defaultScrollAnchor(jars.count > 5 ? .leading : .center)
-        .frame(height: model.isClean ? 78 : 100)
+        .defaultScrollAnchor(cell * CGFloat(jars.count) > screen + 1 ? .leading : .center)
+        .frame(height: (model.isClean ? 78 : ArtStore.trayHeight) * typeScale)
+        .background(Theme.milk)
+        .overlay(alignment: .top) { Rule() }
     }
 
-    private func jarButton(_ jar: Ingredient) -> some View {
+    private func jarButton(_ jar: Ingredient, width: CGFloat) -> some View {
         let used = model.added.contains(jar)
         return Button { model.add(jar) } label: {
-            VStack(spacing: 2) {
-                JarIcon(ingredient: jar, size: 50)
+            VStack(spacing: 0) {
+                JarIcon(ingredient: jar, size: 0.94)
                 if !model.isClean {
                     Text(jar.name)
-                        .font(.system(size: 11, weight: .semibold, design: .serif))
-                        .foregroundStyle(Theme.espresso)
+                        .typeset(.regular, 15, grows: false)
+                        .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                        .frame(height: 28)
+                        .lineSpacing(-3)
+                        .frame(height: 42 * typeScale, alignment: .top)
                 }
             }
-            .frame(width: 60)
-            .padding(.vertical, 6)
-            .padding(.horizontal, 2)
-            .background(Theme.cream.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .opacity(used ? 0.45 : 1)
+            .opacity(used ? 0.35 : 1)
+            .frame(width: width)
+            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -268,41 +305,45 @@ private struct TrayView: View {
 
 private struct ResultCard: View {
     @Environment(GameModel.self) private var model
+    @Environment(\.typeScale) private var typeScale
     let result: GameModel.Result
 
     var body: some View {
         VStack(spacing: 10) {
             Text(model.drink?.name ?? "Your own drink")
-                .font(.system(.title2, design: .serif).weight(.bold))
-                .foregroundStyle(Theme.espresso)
-            if let stars = result.stars { Stars(count: stars, size: 28) }
+                .typeset(.bold, 30)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            if let stars = result.stars { Stars(count: stars, radius: 19) }
             Text(result.comment)
-                .font(.system(.subheadline, design: .serif))
-                .foregroundStyle(Theme.cocoa)
+                .typeset(.regular, 17)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let unlocked = result.unlocked {
                 Text("New on the menu: \(unlocked.name)")
-                    .font(.system(.subheadline, design: .serif).weight(.semibold))
+                    .typeset(.bold, 17)
                     .foregroundStyle(Theme.copper)
                     .multilineTextAlignment(.center)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 14) {
                 Button("Again") { model.again() }
-                    .buttonStyle(QuietButtonStyle())
+                    .buttonStyle(BlockButtonStyle(solid: false))
                     .accessibilityIdentifier("again")
                 if model.isOwnDrink {
                     Button("Menu") { model.leave() }
-                        .buttonStyle(FilledButtonStyle())
+                        .buttonStyle(BlockButtonStyle())
                 } else {
                     Button("Next order") { model.nextOrder() }
-                        .buttonStyle(FilledButtonStyle())
+                        .buttonStyle(BlockButtonStyle())
                         .accessibilityIdentifier("next")
                 }
             }
+            .padding(.top, 2)
         }
-        .frame(maxWidth: 380)
-        .card()
+        .foregroundStyle(Theme.ink)
+        .padding(14)
+        .frame(maxWidth: 350 * typeScale)
+        .paperFrame()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("result")
     }

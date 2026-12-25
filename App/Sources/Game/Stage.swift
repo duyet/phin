@@ -17,7 +17,8 @@ let openY: CGFloat = -303
 let openRX: CGFloat = 71
 let openRY: CGFloat = 31
 let lineD: CGFloat = 9
-let lidHomeX: CGFloat = -100
+/// Where the lid lies on the table until it is needed.
+let lidHomeX: CGFloat = -126
 let lidHomeY: CGFloat = 60
 
 func glassR(_ y: CGFloat) -> CGFloat { return baseR + (rimR - baseR) * (-y / glassH) }
@@ -33,6 +34,20 @@ enum Cue {
     case ice
     case plop
     case grain
+    case served
+}
+
+/// The drawings that the game moves through.
+enum Act {
+    /// The open phin from a little above.
+    case scoop
+    /// The phin cut open, and below it the same phin from above.
+    case pour
+    /// Phin and glass, half cut open and half whole.
+    case drip
+    /// The glass from a little above.
+    case add
+    case stir
     case served
 }
 
@@ -96,28 +111,25 @@ struct IceCube {
 /// One layer of liquid in the glass. Heavier layers have a lower rank and sit deeper.
 struct CupLayer {
     var rank: Int
-    var r: CGFloat
-    var g: CGFloat
-    var b: CGFloat
     var full: CGFloat
     var amount: CGFloat
 }
 
 func layerFor(_ kind: Ingredient) -> CupLayer? {
     switch kind {
-    case .condensedMilk: return CupLayer(rank: 0, r: 250, g: 232, b: 194, full: 28, amount: 0)
-    case .avocado: return CupLayer(rank: 1, r: 166, g: 190, b: 98, full: 46, amount: 0)
-    case .yogurt: return CupLayer(rank: 2, r: 250, g: 246, b: 238, full: 40, amount: 0)
-    case .freshMilk: return CupLayer(rank: 3, r: 248, g: 240, b: 226, full: 40, amount: 0)
-    case .coconutCream: return CupLayer(rank: 20, r: 252, g: 250, b: 244, full: 34, amount: 0)
-    case .saltedCream: return CupLayer(rank: 21, r: 251, g: 241, b: 220, full: 28, amount: 0)
-    case .eggCream: return CupLayer(rank: 22, r: 246, g: 206, b: 112, full: 36, amount: 0)
+    case .condensedMilk: return CupLayer(rank: 0, full: 28, amount: 0)
+    case .avocado: return CupLayer(rank: 1, full: 46, amount: 0)
+    case .yogurt: return CupLayer(rank: 2, full: 40, amount: 0)
+    case .freshMilk: return CupLayer(rank: 3, full: 40, amount: 0)
+    case .coconutCream: return CupLayer(rank: 20, full: 34, amount: 0)
+    case .saltedCream: return CupLayer(rank: 21, full: 28, amount: 0)
+    case .eggCream: return CupLayer(rank: 22, full: 36, amount: 0)
     default: return nil
     }
 }
 
 func coffeeLayer(_ full: CGFloat) -> CupLayer {
-    return CupLayer(rank: 10, r: 50, g: 21, b: 9, full: full, amount: 0)
+    return CupLayer(rank: 10, full: full, amount: 0)
 }
 
 final class Stage {
@@ -163,6 +175,8 @@ final class Stage {
     var wet: CGFloat = 0
     var agitate: CGFloat = 0
     var swirl: CGFloat = 0
+    /// How far the coffee has turned under the water.
+    var turned: CGFloat = 0
     var foam: [Bubble] = []
     var phinRings: [Ring] = []
     var splashes: [Droplet] = []
@@ -170,9 +184,8 @@ final class Stage {
     var praised: Bool = false
 
     // Lid and phin
-    var lidX: CGFloat = lidHomeX
-    var lidY: CGFloat = lidHomeY
-    var lidTurn: CGFloat = 0
+    /// How far the lid still has to come down, from 1 to 0.
+    var lidDrop: CGFloat = 1
     var lidOn: Bool = false
     var lidTime: CGFloat = 0
     var lidBounce: CGFloat = 0
@@ -187,6 +200,8 @@ final class Stage {
     var wobble: CGFloat = 0
 
     // Glass
+    /// The deepest that a drink can stand in the glass.
+    var brim: CGFloat = 166
     var layers: [CupLayer] = []
     var ice: [IceCube] = []
     var iceShare: CGFloat = 0
@@ -206,7 +221,15 @@ final class Stage {
     var steam: [Puff] = []
     var steamDebt: CGFloat = 0
 
-    // Camera
+    // Which drawing is shown, and how far it has replaced the one before it
+    var scene: Act = .scoop
+    var oldScene: Act = .scoop
+    var sceneTime: CGFloat = 9
+    var toStir: CGFloat = 0
+    var toServed: CGFloat = 0
+
+    // How the table under the finger is measured. It follows the steps, so a drag of
+    // the same length always counts the same.
     var zoom: CGFloat = 1.04
     var focusY: CGFloat = -170
 
@@ -325,6 +348,7 @@ final class Stage {
         self.stepGlass(dt)
         self.stepSteam(dt)
         self.stepCamera(dt)
+        self.stepScene(dt)
     }
 
     func stepScoop(_ dt: CGFloat) {
@@ -456,6 +480,7 @@ final class Stage {
     func stepPhin(_ dt: CGFloat) {
         self.agitate = approach(self.agitate, 0, 1.6, dt)
         self.swirl = approach(self.swirl, 0, 0.55, dt)
+        self.turned += self.swirl * dt * 0.6
         if self.wet > 0 { self.wet = min(1, self.wet + dt * 0.5) }
         for i in 0..<self.foam.count {
             self.foam[i].age += dt
@@ -492,13 +517,9 @@ final class Stage {
         self.lidTime += dt
         let t: CGFloat = clamp((self.lidTime - 0.05) / 0.75, 0, 1)
         let e: CGFloat = smooth(0, 1, t)
-        self.lidX = lerp(lidHomeX, 0, e)
-        let hop: CGFloat = sine(t * pi) * 58 * (1 - e * 0.4)
-        self.lidY = lerp(lidHomeY, openY - 1, e) - hop
-        self.lidTurn = sine(t * pi) * -0.2
+        self.lidDrop = 1 - e
         if t >= 1 {
             self.lidOn = true
-            self.lidTurn = 0
             self.lidBounce = 1
             self.cues.append(.metal)
         }
@@ -512,7 +533,7 @@ final class Stage {
             self.brewTime += dt * pace
             let progress: CGFloat = self.brewTime / self.dripSeconds
             while self.brewTime > self.nextDrop {
-                self.drops.append(Droplet(x: rnd(-7, 7), y: -glassH + 8, vx: 0, vy: 40, r: rnd(4, 5.2), age: 0))
+                self.drops.append(Droplet(x: 0, y: -glassH + 8, vx: 0, vy: 40, r: rnd(4, 5.2), age: 0))
                 // Slow at first, then steady, then thinning out.
                 var gap: CGFloat = 0.3
                 if progress < 0.25 { gap = lerp(0.85, 0.3, progress / 0.25) }
@@ -564,7 +585,7 @@ final class Stage {
 
     /// Keeps even a very generous drink inside the glass.
     func squeeze() -> CGFloat {
-        return min(1, 166 / max(1, self.rawHeight()))
+        return min(1, self.brim / max(1, self.rawHeight()))
     }
 
     func liquidTop() -> CGFloat {
@@ -754,6 +775,33 @@ final class Stage {
             self.steam[i].x += (sway + drift + 3) * dt
         }
         self.steam.removeAll { $0.age >= $0.life }
+    }
+
+    /// The drawing for the step. With Reduce Motion the glass does not travel between
+    /// its places, so each place is a drawing of its own.
+    func sceneNow() -> Act {
+        switch self.session.step {
+        case .scoop: return .scoop
+        case .bloom, .fill: return .pour
+        case .drip: return .drip
+        case .add: return .add
+        case .stir: return self.calm ? .stir : .add
+        case .served: return self.calm ? .served : .add
+        }
+    }
+
+    func stepScene(_ dt: CGFloat) {
+        self.sceneTime += dt
+        let now: Act = self.sceneNow()
+        if now != self.scene {
+            self.oldScene = self.scene
+            self.scene = now
+            self.sceneTime = 0
+            self.steam = []
+        }
+        let step: BrewStep = self.session.step
+        self.toStir = approach(self.toStir, step == .stir ? 1 : 0, 4, dt)
+        self.toServed = approach(self.toServed, step == .served ? 1 : 0, 4, dt)
     }
 
     func stepCamera(_ dt: CGFloat) {

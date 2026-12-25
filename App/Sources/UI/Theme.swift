@@ -1,13 +1,18 @@
 import SwiftUI
 
+/// The colours of the art, for words and controls.
 enum Theme {
     static let paper = Color("Paper")
-    static let espresso = Color(red: 0.20, green: 0.11, blue: 0.07)
-    static let cocoa = Color(red: 0.42, green: 0.27, blue: 0.18)
-    static let copper = Color(red: 0.70, green: 0.29, blue: 0.13)
-    static let leaf = Color(red: 0.16, green: 0.38, blue: 0.34)
-    static let gold = Color(red: 0.88, green: 0.62, blue: 0.16)
-    static let cream = Color(red: 1.00, green: 0.97, blue: 0.90)
+    static let ink = dark
+    static let light = chalk
+    static let milk = hex(0xEFC85C)
+    static let leaf = hex(0x7FAE8F)
+    static let copper = hex(0x9C3412)
+    static let grid = gridLine
+    /// For what cannot be chosen yet.
+    static let soft = hex(0x5D4A3E)
+    /// Width of rules and frames.
+    static let rule: CGFloat = 1.3
 }
 
 enum Links {
@@ -15,71 +20,148 @@ enum Links {
     static let support = URL(string: "https://duyet.github.io/phin/support.html")!
 }
 
+/// Old Standard: bold for names and buttons, regular for what to do, italic for
+/// what a thing is. Never smaller than 15 points.
+enum Face: String {
+    case regular = "OldStandardTT-Regular"
+    case italic = "OldStandardTT-Italic"
+    case bold = "OldStandardTT-Bold"
+}
+
+extension EnvironmentValues {
+    @Entry var typeScale: CGFloat = 1
+}
+
+private struct Typeset: ViewModifier {
+    @Environment(\.typeScale) private var typeScale
+    let face: Face
+    let size: CGFloat
+    let grows: Bool
+
+    func body(content: Content) -> some View {
+        let points = size * typeScale
+        content.font(
+            grows
+                ? Font.custom(face.rawValue, size: points, relativeTo: .body)
+                : Font.custom(face.rawValue, fixedSize: points)
+        )
+    }
+}
+
 extension View {
-    /// Paper card that sits on the painted background.
-    func card(padding: CGFloat = 16) -> some View {
-        self
-            .padding(padding)
-            .background(Theme.cream.opacity(0.95), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Theme.espresso.opacity(0.10), lineWidth: 1)
+    /// `grows` follows the text size that the player chose in Settings.
+    func typeset(_ face: Face, _ size: CGFloat, grows: Bool = true) -> some View {
+        modifier(Typeset(face: face, size: size, grows: grows))
+    }
+
+    /// Paper with a hard edge.
+    func paperFrame(_ fill: Color = Theme.paper) -> some View {
+        background(fill).overlay { Rectangle().strokeBorder(Theme.ink, lineWidth: Theme.rule) }
+    }
+}
+
+struct Rule: View {
+    var color = Theme.ink
+
+    var body: some View {
+        color.frame(height: Theme.rule).accessibilityHidden(true)
+    }
+}
+
+/// Squared paper.
+struct GridPaper: View {
+    var step: CGFloat = 14
+
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            for x in stride(from: step, to: size.width, by: step) {
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addLine(to: CGPoint(x: x, y: size.height))
             }
-            .shadow(color: Theme.espresso.opacity(0.22), radius: 10, y: 5)
+            for y in stride(from: step, to: size.height, by: step) {
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: size.width, y: y))
+            }
+            context.stroke(path, with: .color(Theme.grid), lineWidth: 0.7)
+        }
+        .accessibilityHidden(true)
     }
 }
 
-struct FilledButtonStyle: ButtonStyle {
-    var color: Color = Theme.copper
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(.headline, design: .serif))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(color, in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .contentShape(Capsule())
-    }
-}
-
-struct QuietButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(.headline, design: .serif))
-            .foregroundStyle(Theme.espresso)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Theme.espresso.opacity(configuration.isPressed ? 0.16 : 0.08), in: Capsule())
-            .contentShape(Capsule())
-    }
-}
-
-/// Round button that floats over the scene.
-struct RoundIcon: View {
-    let name: String
+/// A small engraving that stays sharp at any size, such as an icon or a jar.
+struct Engraved: View {
+    @Environment(\.typeScale) private var typeScale
+    let width: CGFloat
+    let height: CGFloat
+    /// Size of the drawing. Smaller drawings get fewer lines.
+    var size: CGFloat = 1
+    var shade = Theme.ink
+    let draw: (Ink) -> Void
 
     var body: some View {
-        Image(systemName: name)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(Theme.cream)
-            .frame(width: 44, height: 44)
-            .background(Theme.espresso.opacity(0.55), in: Circle())
-            .contentShape(Circle())
+        Canvas { context, area in
+            let ink = Ink(11, size)
+            draw(ink)
+            context.translateBy(x: area.width / 2, y: area.height / 2)
+            context.scaleBy(x: typeScale, y: typeScale)
+            var lines = Path()
+            for shape in ink.shapes {
+                lines.addLines(shape.map { CGPoint(x: $0.x, y: $0.y) })
+                lines.closeSubpath()
+            }
+            var dots = Path()
+            for blot in ink.blots {
+                dots.addEllipse(in: CGRect(x: blot.x - blot.r, y: blot.y - blot.r, width: blot.r * 2, height: blot.r * 2))
+            }
+            context.fill(lines, with: .color(shade))
+            context.fill(dots, with: .color(shade))
+        }
+        .frame(width: width * typeScale, height: height * typeScale)
+        .accessibilityHidden(true)
     }
 }
 
+/// Black for the main thing to do, an outline for the other.
+struct BlockButtonStyle: ButtonStyle {
+    @Environment(\.typeScale) private var typeScale
+    var solid = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .typeset(.bold, 20)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(solid != pressed ? Theme.light : Theme.ink)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 50 * typeScale)
+            .paperFrame(solid != pressed ? Theme.ink : Theme.paper)
+            .contentShape(Rectangle())
+    }
+}
+
+/// An engraved mark with room round it for a finger.
+struct MarkLabel: View {
+    var shade = Theme.ink
+    let draw: (Ink) -> Void
+
+    var body: some View {
+        Engraved(width: 46, height: 46, shade: shade, draw: draw)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Compass stars: earned ones have a dark side, the others are outlines.
 struct Stars: View {
+    @Environment(\.typeScale) private var typeScale
     let count: Int
-    var size: CGFloat = 14
+    var radius: CGFloat = 7.5
 
     var body: some View {
-        HStack(spacing: size * 0.2) {
+        HStack(spacing: radius * 0.7 * typeScale) {
             ForEach(0..<3, id: \.self) { index in
-                Image(systemName: index < count ? "star.fill" : "star")
-                    .font(.system(size: size, weight: .semibold))
-                    .foregroundStyle(index < count ? Theme.gold : Theme.cocoa.opacity(0.45))
+                Engraved(width: radius * 2.1, height: radius * 2.1) { etchStar($0, radius, index < count) }
             }
         }
         .accessibilityElement()
