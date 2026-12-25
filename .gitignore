@@ -16,3 +16,6 @@ App/Info.plist
 *.cer
 *.mobileprovision
 .env*
+
+# Local-only signing files (copied from the other apps on this machine)
+.local/
