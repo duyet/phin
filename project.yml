@@ -1,0 +1,81 @@
+# The Xcode project is generated from this file: run `xcodegen generate`.
+name: Phin
+options:
+  bundleIdPrefix: net.duyet
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    SUPPORTS_MACCATALYST: false
+
+packages:
+  PhinCore:
+    path: Packages/PhinCore
+
+targets:
+  Phin:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: PhinCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Phin
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.games
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: Paper
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.duyet.phin
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  PhinUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: App/UITests
+    dependencies:
+      - target: Phin
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.duyet.phin.uitests
+        GENERATE_INFOPLIST_FILE: true
+
+schemes:
+  Phin:
+    build:
+      targets:
+        Phin: all
+        PhinUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PhinUITests
+    archive:
+      config: Release

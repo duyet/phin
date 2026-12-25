@@ -1,0 +1,42 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(GameModel.self) private var model
+    @Environment(ArtStore.self) private var art
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        GeometryReader { geometry in
+            let insets = geometry.safeAreaInsets
+            let size = CGSize(
+                width: geometry.size.width + insets.leading + insets.trailing,
+                height: geometry.size.height + insets.top + insets.bottom
+            )
+            ZStack {
+                Theme.paper.ignoresSafeArea()
+                if art.frame != nil {
+                    if model.stage == nil {
+                        MenuView()
+                            .transition(.opacity)
+                    } else {
+                        PlayView()
+                            .transition(.opacity)
+                    }
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: model.stage == nil)
+            .task(id: size) {
+                art.prepare(size: size, safeBottom: insets.bottom, scale: displayScale)
+            }
+        }
+        .preferredColorScheme(.light)
+        .statusBarHidden(model.isClean)
+        .persistentSystemOverlays(model.isClean ? .hidden : .automatic)
+        .onChange(of: reduceMotion, initial: true) { model.reduceMotion = reduceMotion }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { model.resume() } else { model.pause() }
+        }
+    }
+}
