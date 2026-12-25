@@ -29,7 +29,8 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 - [x] Price USD 2.99, and countries. On sale everywhere except China mainland, which
       asks for a game licence. Vietnam was switched on by the owner on 2026-12-26
 - [x] Review notes (`store/review-notes.md`) and contact details
-- [ ] Build 0.1.1 chosen
+- [x] Vietnamese name, text and screenshots from `store/listing.vi.md`
+- [x] Build 0.1.1 (4) chosen
 - [ ] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish
 - [ ] **Owner:** Business: sign the Paid Apps Agreement, and fill in tax and bank. A paid
       app cannot go on sale without this
