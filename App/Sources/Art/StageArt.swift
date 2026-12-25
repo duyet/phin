@@ -310,16 +310,16 @@ func drawWater(_ p: Pen, _ y: CGFloat, _ bed: CGFloat, _ s: CGFloat, _ clock: CG
         let far: CGFloat = cutR(v) - 1.5
         let to: CGFloat = half ? 0 : far
         var x: CGFloat = -far
-        var open: Bool = false
+        var drawn: Bool = false
         while x < to {
             let wave: CGFloat = sine(x * 0.17 + row * 2.4 + clock * 0.5) + 0.5 * sine(x * 0.41 + row)
             let on: Bool = wave > -0.2 + row * 0.035
-            if on && !open { p.move(x, v) }
-            if !on && open { p.line(x, v) }
-            open = on
+            if on && !drawn { p.move(x, v) }
+            if !on && drawn { p.line(x, v) }
+            drawn = on
             x += 1.5
         }
-        if open { p.line(to, v) }
+        if drawn { p.line(to, v) }
         row += 1
         v += 4.4 / s
     }
