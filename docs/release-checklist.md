@@ -1,68 +1,54 @@
-# Release checklist
+# Plan to go live
 
-What only the owner can do, in order. Everything else is automated.
+Tick a line only when it is done and checked. **Owner** marks what needs you: Apple has
+no API for it, or it is your decision.
 
-## 1. Repository
+## 1. The game
 
-- [ ] Create an empty public repository named `phin` and push `main`. If you use another
-      name or account, change the addresses in `App/Sources/UI/Theme.swift`, `docs/`,
-      `store/listing.md` and `README.md`.
-- [ ] Choose a licence and add a `LICENSE` file, or leave it out to keep all rights.
-- [ ] Settings > Actions > General: require approval for workflows from outside
-      contributors, and set workflow permissions to read only.
-- [ ] Settings > Pages: deploy from branch `main`, folder `/docs`. Open the privacy and
-      support pages once to check them.
-- [ ] Wait for CI to pass, then look at the `screenshots-*` artifacts. This is the first
-      time the app is compiled and seen, so check every picture.
+- [x] Twelve drinks, café and relaxed mode, your own drink
+- [x] Music, drop melody, gold seals, regulars, cup of the day
+- [x] CI passes on iPhone and iPad
+- [ ] **Owner:** play 0.1.x from TestFlight on a real iPhone. Listen to the music, try the
+      drop timing, feel the haptics, and watch the first cup for stutter
+- [ ] Fix what that finds
+- [ ] One pass with VoiceOver, Reduce Motion and the largest text size on a device
 
-## 2. Apple Developer and App Store Connect
+## 2. The website, phin.duyet.net
 
-- [ ] Have an active Apple Developer Program membership.
-- [ ] Sign the Paid Apps Agreement and fill in tax and banking (App Store Connect >
-      Business). A paid app cannot go on sale without this.
-- [ ] Register the App ID `net.duyet.phin` (Certificates, Identifiers & Profiles). It
-      needs no extra capabilities.
-- [x] Create the app in App Store Connect: iOS, English (U.S.), bundle ID
-      `net.duyet.phin`, SKU `phin-ios`. The store name is "Phin: Slow Coffee", because
-      "Phin" was taken; the home-screen name stays "Phin".
-- [ ] Create a **Team** API key (Users and Access > Integrations > App Store Connect
-      API) with the **Admin** role, which cloud signing needs. Download the `.p8` file;
-      Apple lets you do that only once. Never commit it.
+- [x] Home, support, privacy and terms pages
+- [x] The app links to them (from 0.1.1)
+- [ ] Put the App Store link on the home page after approval
 
-## 3. Release environment
+Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.jsonc`
 
-- [ ] Settings > Environments > New environment: `release`.
-- [ ] Add yourself as a required reviewer, and allow only the branch `main` and tags `v*`.
-- [ ] Add these as **environment** secrets, not repository secrets:
+## 3. App Store Connect
 
-| Secret | Value |
-|---|---|
-| `APPLE_TEAM_ID` | 10-character Team ID from your membership page |
-| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID shown above the list of API keys |
-| `APP_STORE_CONNECT_KEY_ID` | Key ID of the API key |
-| `APP_STORE_CONNECT_PRIVATE_KEY` | The whole text of the `.p8` file, including the BEGIN and END lines |
+- [ ] Name, subtitle, description, keywords and addresses from `store/listing.md`
+- [ ] Categories, age rating (`store/age-rating.md`), content rights, copyright
+- [ ] Screenshots for iPhone 6.9-inch and iPad 13-inch, from the CI artifacts
+- [ ] Price USD 2.99, and countries. China mainland and Vietnam stay off: both ask for a
+      game licence
+- [ ] Review notes (`store/review-notes.md`) and contact details
+- [ ] Build 0.1.1 chosen
+- [ ] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish
+- [ ] **Owner:** Business: sign the Paid Apps Agreement, and fill in tax and bank. A paid
+      app cannot go on sale without this
+- [ ] **Owner:** Business: say whether you are a trader under the EU Digital Services Act.
+      A trader's contact details are shown on the App Store page
 
-## 4. TestFlight
+## 4. Submit and launch
 
-- [ ] Actions > Release to TestFlight > Run workflow, and approve it. Pushing the tag
-      `v0.1.0` does the same.
-- [ ] Install it from TestFlight and play on a real iPhone. Check the things a simulator
-      cannot show: haptics, sound with the silent switch, smoothness, and VoiceOver.
-
-## 5. Submit
-
-- [ ] Fill in the text from `store/listing.md`, the answers from `store/age-rating.md`
-      and the notes from `store/review-notes.md`.
-- [ ] Upload the `store-*` pictures from the CI artifacts. The app runs on iPad, so both
-      the iPhone 6.9-inch and iPad 13-inch sets are needed.
-- [ ] Set the price to USD 2.99 and choose the countries.
-- [ ] Say whether you are a trader under the EU Digital Services Act. Traders must show
-      contact details on the App Store page.
-- [ ] Add your contact details for App Review, choose the build, and submit.
+- [ ] **Owner:** say go. Then submit for review
+- [ ] Answer App Review if they ask something
+- [ ] Release it, check the store page and the price, and buy it once
+- [ ] Add the App Store link to the website and the README
 
 ## Next versions
 
-- Versions stay at 0.1.x. Change `MARKETING_VERSION` in `project.yml`, merge to `main`, then push a matching tag.
-  Build numbers go up by themselves.
+- Versions stay at 0.1.x. Change `MARKETING_VERSION` in `project.yml`, merge to `main`, then
+  push a matching tag such as `v0.1.1`. Build numbers go up by themselves.
+- Signing uses the `release` environment: `APPLE_TEAM_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
+  `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_PRIVATE_KEY` (a Team key with the Admin
+  role). Only `main` and `v*` tags can use it. Never commit a key.
 - If CI says that Xcode is missing, the runner image has moved on. Update
   `tools/select-xcode.sh` to one of the versions that the log lists.

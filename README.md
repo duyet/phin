@@ -45,7 +45,8 @@ swift test --package-path Packages/PhinCore
 | `tools/preview` | Draws the Swift art and plays a cup on Linux, without a Mac. |
 | `tools/make_sounds.py` | Makes every sound file. |
 | `store` | App Store text. |
-| `docs` | Privacy policy and support page (GitHub Pages), release checklist. |
+| `site` | The website, [phin.duyet.net](https://phin.duyet.net), with the privacy, terms and support pages. |
+| `docs` | The plan to go live and release checklist. |
 
 ### Look at the art without a Mac
 
@@ -54,6 +55,7 @@ cd tools/preview && npm ci
 node stage.mjs trung      # plays a cup, saves pictures to tools/preview/out
 node menu.mjs             # draws the finished drinks, the jars and the marks
 node icon.mjs             # draws the app icon
+node site.mjs             # draws the pictures of the website
 ```
 
 The preview reads the real Swift files, but it only understands the plain style

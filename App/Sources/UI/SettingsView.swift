@@ -56,7 +56,7 @@ struct SettingsView: View {
             .confirmationDialog("Reset progress?", isPresented: $asksToReset, titleVisibility: .visible) {
                 Button("Reset progress", role: .destructive) { model.resetProgress() }
             } message: {
-                Text("This locks every drink but the first and removes your stars. It cannot be undone.")
+                Text("This locks every drink but the first and removes your stars, seals, stamps and regulars. It cannot be undone.")
             }
         }
     }

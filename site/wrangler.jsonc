@@ -1,0 +1,9 @@
+{
+  // The website, phin.duyet.net. Deploy with: npx wrangler deploy --config site/wrangler.jsonc
+  // Set CLOUDFLARE_ACCOUNT_ID to the account that holds the duyet.net zone.
+  "name": "phin",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": ".", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash" },
+  "routes": [{ "pattern": "phin.duyet.net", "custom_domain": true }],
+  "workers_dev": false
+}

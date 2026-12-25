@@ -3,9 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "store/**"]
+    paths-ignore: ["**.md", "docs/**", "store/**", "site/**"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "store/**"]
+    paths-ignore: ["**.md", "docs/**", "store/**", "site/**"]
 
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
           - device: ipad
             first: macos-26
             second: xcode-27
-    runs-on: ${{ contains('2 4', github.run_attempt) && matrix.second || matrix.first }}
+    runs-on: ${{ contains(fromJSON('[2, 4, 6, 8, 10, 12]'), fromJSON(github.run_attempt)) && matrix.second || matrix.first }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

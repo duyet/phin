@@ -44,9 +44,9 @@ jobs:
   testflight:
     name: Archive and upload
     needs: check
-    # A second try, by hand or from retry.yml, goes to GitHub's other pool of Macs.
+    # Every second try, by hand or from retry.yml, goes to GitHub's other pool of Macs.
     # The build number is the run number, which a second try keeps.
-    runs-on: ${{ contains('2 4', github.run_attempt) && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ contains(fromJSON('[2, 4, 6, 8, 10, 12]'), fromJSON(github.run_attempt)) && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 60
     # Add yourself as a required reviewer of this environment in the repository settings.
     environment: release
