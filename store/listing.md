@@ -25,19 +25,23 @@ vietnam,barista,cafe,relaxing,asmr,satisfying,calm,drip,brew,latte,milk,egg,ice,
 
 Make Vietnamese phin coffee, one slow drop at a time.
 
-Scoop the coffee. Pour the hot water and let it bloom. Put the lid on, sit back, and watch it drip into the glass. Then add condensed milk, ice, salted cream or whipped egg, stir, and serve.
+Scoop the coffee. Pour the hot water and let it bloom. Put the lid on, sit back, and watch it drip into the glass. Tap as each drop lands and the drip becomes a tune. Then add condensed milk, ice, salted cream or whipped egg, stir, and serve.
 
 TWELVE REAL DRINKS
 From cà phê sữa đá and bạc xỉu to egg coffee, salt coffee and coconut coffee. Serve one to open the next.
 
 PLAY IT YOUR WAY
-• Café: follow the recipe and earn up to three stars
+• Café: follow the recipe and earn up to three stars, and a rare gold seal
 • Relaxed: no scores, just make coffee
 • Make your own: ten ingredients, no recipe
 
+A SMALL STREET CAFÉ
+• Four regulars, each with their own taste and a story they tell a bit at a time
+• A cup of the day with a stamp, and no streak to lose
+
 MADE TO FEEL GOOD
-• Hand-drawn style, with water, foam, steam and ice that move
-• Soft sounds and gentle haptics
+• Drawn like an old engraving, with water, foam, steam and ice that move
+• Quiet music, soft sounds and gentle haptics
 • A clean view that hides every button, for recording and sharing
 
 SIMPLE AND PRIVATE
@@ -48,15 +52,17 @@ SIMPLE AND PRIVATE
 
 An order takes about a minute. Take your time.
 
-## What's new (version 0.1.0)
+## What's new (version 0.1.1)
 
 First release.
 
 ## URLs
 
-- Support URL: https://duyet.github.io/phin/support.html
-- Marketing URL: https://duyet.github.io/phin/
-- Privacy policy URL: https://duyet.github.io/phin/privacy.html
+- Support URL: https://phin.duyet.net/support
+- Marketing URL: https://phin.duyet.net/
+- Privacy policy URL: https://phin.duyet.net/privacy
+
+- Terms: Apple's standard licence agreement. https://phin.duyet.net/terms says it in plain words.
 
 ## Categories
 
@@ -66,3 +72,8 @@ First release.
 ## Price
 
 USD 2.99, paid up front. No in-app purchases.
+
+## Countries
+
+Everywhere except China mainland and Vietnam. Both require a government licence for
+games. Add Vietnam once there is a licence number.

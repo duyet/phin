@@ -16,8 +16,8 @@ enum Theme {
 }
 
 enum Links {
-    static let privacy = URL(string: "https://duyet.github.io/phin/privacy.html")!
-    static let support = URL(string: "https://duyet.github.io/phin/support.html")!
+    static let privacy = URL(string: "https://phin.duyet.net/privacy")!
+    static let support = URL(string: "https://phin.duyet.net/support")!
 }
 
 /// Old Standard: bold for names and buttons, regular for what to do, italic for

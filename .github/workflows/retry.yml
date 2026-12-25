@@ -1,12 +1,17 @@
 name: Retry without a Mac
 
-# GitHub drops a job that no Mac picked up in 15 minutes. That says nothing about the
-# code, so this asks again, on the other pool. Real failures are left alone.
-# It never checks out or runs code from the run that it retries.
+# GitHub drops a job that no Mac picked up in 15 minutes, and that limit cannot be raised.
+# It says nothing about the code, so this keeps asking for about three hours, on each pool
+# in turn. Real failures are left alone. It never runs code from the run that it retries.
 on:
   workflow_run:
     workflows: [CI, Release to TestFlight]
     types: [completed]
+
+# Each retry ends in another "completed" event. Its copy waits here, then finds nothing to do.
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
 
 permissions:
   actions: write
@@ -14,24 +19,34 @@ permissions:
 
 jobs:
   retry:
-    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4 }}
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN: ${{ github.event.workflow_run.id }}
     steps:
-      - name: Ask again if no Mac was free
+      - name: Keep asking until a Mac is free
         run: |
-          dropped=0
-          for job in $(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id'); do
-            if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
-              dropped=1
-            else
-              echo "Job $job failed for another reason. Not retrying."
-              exit 0
+          state() { gh api "repos/$GH_REPO/actions/runs/$RUN" --jq "$1"; }
+          while true; do
+            until [ "$(state .status)" = completed ]; do sleep 60; done
+            [ "$(state .conclusion)" = failure ] || exit 0
+            if [ "$(state .run_attempt)" -ge 12 ]; then
+              echo "::error::No Mac was free in 12 tries."
+              exit 1
             fi
+            dropped=0
+            for job in $(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id'); do
+              if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+                dropped=1
+              else
+                echo "Job $job failed for another reason. Not retrying."
+                exit 0
+              fi
+            done
+            [ "$dropped" = 1 ] || exit 0
+            gh run rerun "$RUN" --failed || gh run rerun "$RUN"
+            sleep 60
           done
-          [ "$dropped" = 1 ] || exit 0
-          gh run rerun "$RUN" --failed || gh run rerun "$RUN"
