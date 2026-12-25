@@ -26,8 +26,8 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 - [x] Name, subtitle, description, keywords and addresses from `store/listing.md`
 - [x] Categories, age rating (`store/age-rating.md`), content rights, copyright
 - [x] Screenshots for iPhone 6.9-inch and iPad 13-inch, from the CI artifacts
-- [x] Price USD 2.99, and countries. China mainland and Vietnam stay off: both ask for a
-      game licence
+- [x] Price USD 2.99, and countries. On sale everywhere except China mainland, which
+      asks for a game licence. Vietnam was switched on by the owner on 2026-12-26
 - [x] Review notes (`store/review-notes.md`) and contact details
 - [ ] Build 0.1.1 chosen
 - [ ] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish

@@ -75,5 +75,5 @@ USD 2.99, paid up front. No in-app purchases.
 
 ## Countries
 
-Everywhere except China mainland and Vietnam. Both require a government licence for
-games. Add Vietnam once there is a licence number.
+Everywhere except China mainland, which requires a government licence for games. Vietnam
+has a licence rule for games too; the owner chose to sell there (2026-12-26).

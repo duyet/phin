@@ -2,6 +2,7 @@ import PhinCore
 import SwiftUI
 
 struct PlayView: View {
+    @Environment(\.words) private var say
     @Environment(GameModel.self) private var model
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
@@ -63,14 +64,14 @@ struct PlayView: View {
         HStack(alignment: .top, spacing: 8) {
             // The left half of the drip is dark.
             Button { model.leave() } label: { MarkLabel(shade: model.step == .drip ? Theme.light : Theme.ink, draw: etchBack) }
-                .accessibilityLabel("Back to the menu")
+                .accessibilityLabel(say("Back to the menu"))
                 .accessibilityIdentifier("back")
             Spacer(minLength: 0)
             if model.stage != nil, !model.showsResult { OrderSlip(drink: model.drink, regular: model.regular) }
             Spacer(minLength: 0)
             Button { hideControls() } label: { MarkLabel(draw: etchEye) }
-                .accessibilityLabel("Clean view")
-                .accessibilityHint("Hides all text and buttons, for recording")
+                .accessibilityLabel(say("Clean view"))
+                .accessibilityHint(say("Hides all text and buttons, for recording"))
                 .accessibilityIdentifier("clean-view")
         }
     }
@@ -83,7 +84,7 @@ struct PlayView: View {
                 Button { model.isClean = false } label: {
                     Color.clear.frame(width: 76, height: 64).contentShape(Rectangle())
                 }
-                .accessibilityLabel("Show controls")
+                .accessibilityLabel(say("Show controls"))
                 .accessibilityIdentifier("show-controls")
             }
             Spacer()
@@ -91,7 +92,7 @@ struct PlayView: View {
     }
 
     private var tip: some View {
-        Text("Tap the top right corner to bring the buttons back")
+        Text(say("Tap the top right corner to bring the buttons back"))
             .typeset(.italic, 16)
             .foregroundStyle(Theme.ink)
             .multilineTextAlignment(.center)
@@ -124,10 +125,10 @@ struct PlayView: View {
 
     private var ownButtons: some View {
         HStack(spacing: 14) {
-            Button("Stir") { model.finishOwnDrink(stir: true) }
+            Button(say("Stir")) { model.finishOwnDrink(stir: true) }
                 .buttonStyle(BlockButtonStyle(solid: false))
                 .accessibilityIdentifier("own-stir")
-            Button("Serve") { model.finishOwnDrink(stir: false) }
+            Button(say("Serve")) { model.finishOwnDrink(stir: false) }
                 .buttonStyle(BlockButtonStyle())
                 .accessibilityIdentifier("own-serve")
         }
@@ -148,6 +149,7 @@ struct PlayView: View {
 
 /// The animated table. One finger does everything.
 private struct StageView: View {
+    @Environment(\.words) private var say
     @Environment(GameModel.self) private var model
     @GestureState private var isTouching = false
     @Environment(ArtStore.self) private var art
@@ -169,9 +171,9 @@ private struct StageView: View {
                     if !isTouching { model.stage?.release() }
                 }
                 .accessibilityElement()
-                .accessibilityLabel("Phin and glass")
-                .accessibilityValue(model.step == .served ? "Ready" : model.hint)
-                .accessibilityHint(model.step == .served || model.step == .add ? "" : "Double tap to do this step")
+                .accessibilityLabel(say("Phin and glass"))
+                .accessibilityValue(model.step == .served ? say("Ready") : model.hint)
+                .accessibilityHint(model.step == .served || model.step == .add ? "" : say("Double tap to do this step"))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { model.stage?.help() }
                 .accessibilityIdentifier("stage")
@@ -215,18 +217,19 @@ private struct StagePicture: View {
 
 /// What the customer asked for.
 private struct OrderSlip: View {
+    @Environment(\.words) private var say
     let drink: Drink?
     let regular: Regular?
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(drink?.name ?? "Your own drink")
+            Text(drink?.name ?? say("Your own drink"))
                 .typeset(.bold, 19)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             if let regular {
-                Text("\(regular.name): \(regular.asks)")
+                Text("\(regular.name): \(say(regular.asks))")
                     .typeset(.italic, 15)
                     .foregroundStyle(Theme.copper)
                     .lineLimit(1)
@@ -248,10 +251,11 @@ private struct OrderSlip: View {
     }
 
     private var label: String {
-        guard let drink else { return "Your own drink" }
-        let recipe = drink.ingredients.map { $0.name.lowercased() }.formatted(.list(type: .and))
-        let guest = regular.map { "For \($0.name). \($0.asks) " } ?? ""
-        return "\(guest)Order: \(drink.name), with \(recipe)"
+        guard let drink else { return say("Your own drink") }
+        let recipe = drink.ingredients.map { say($0.name).lowercased() }.formatted(.list(type: .and).locale(say.locale))
+        let order = say("Order: %1, with %2", drink.name, recipe)
+        guard let regular else { return order }
+        return say("For %1. %2", regular.name, say(regular.asks)) + " " + order
     }
 }
 
@@ -267,6 +271,7 @@ struct JarIcon: View {
 
 /// Jars to tap once the coffee is ready, in ruled cells.
 private struct TrayView: View {
+    @Environment(\.words) private var say
     @Environment(GameModel.self) private var model
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
@@ -299,7 +304,7 @@ private struct TrayView: View {
             VStack(spacing: 0) {
                 JarIcon(ingredient: jar, size: 0.94)
                 if !model.isClean {
-                    Text(jar.name)
+                    Text(say(jar.name))
                         .typeset(.regular, 15, grows: false, leading: 0.06)
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
@@ -314,20 +319,21 @@ private struct TrayView: View {
         }
         .buttonStyle(.plain)
         .disabled(used)
-        .accessibilityLabel(jar.name)
-        .accessibilityValue(used ? "Added" : "")
+        .accessibilityLabel(say(jar.name))
+        .accessibilityValue(used ? say("Added") : "")
         .accessibilityIdentifier("jar-\(jar.rawValue)")
     }
 }
 
 private struct ResultCard: View {
+    @Environment(\.words) private var say
     @Environment(GameModel.self) private var model
     @Environment(\.typeScale) private var typeScale
     let result: GameModel.Result
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(model.drink?.name ?? "Your own drink")
+            Text(model.drink?.name ?? say("Your own drink"))
                 .typeset(.bold, 30)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -339,39 +345,39 @@ private struct ResultCard: View {
             if result.sealed {
                 HStack(spacing: 8) {
                     GoldSeal(radius: 13)
-                    Text("A gold seal, for a perfect cup")
+                    Text(say("A gold seal, for a perfect cup"))
                         .typeset(.bold, 17)
                         .foregroundStyle(Theme.copper)
                 }
                 .accessibilityElement(children: .combine)
             }
             if result.stamped {
-                Text("Cup of the day. Your calendar is stamped.")
+                Text(say("Cup of the day. Your calendar is stamped."))
                     .typeset(.italic, 16)
                     .multilineTextAlignment(.center)
             }
             if let unlocked = result.unlocked {
-                Text("New on the menu: \(unlocked.name)")
+                Text(say("New on the menu: %1", unlocked.name))
                     .typeset(.bold, 17)
                     .foregroundStyle(Theme.copper)
                     .multilineTextAlignment(.center)
             }
             if result.completes {
-                Text("Every drink, every star. The menu is yours.")
+                Text(say("Every drink, every star. The menu is yours."))
                     .typeset(.bold, 17)
                     .foregroundStyle(Theme.copper)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 14) {
-                Button("Again") { model.again() }
+                Button(say("Again")) { model.again() }
                     .buttonStyle(BlockButtonStyle(solid: false))
                     .accessibilityIdentifier("again")
                 if model.isOwnDrink {
-                    Button("Menu") { model.leave() }
+                    Button(say("Menu")) { model.leave() }
                         .buttonStyle(BlockButtonStyle())
                 } else {
-                    Button("Next order") { model.nextOrder() }
+                    Button(say("Next order")) { model.nextOrder() }
                         .buttonStyle(BlockButtonStyle())
                         .accessibilityIdentifier("next")
                 }

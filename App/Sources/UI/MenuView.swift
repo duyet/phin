@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuView: View {
     @Environment(GameModel.self) private var model
+    @Environment(\.words) private var say
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
     @State private var showsSettings = false
@@ -45,12 +46,12 @@ struct MenuView: View {
                 Text("Phin")
                     .typeset(.bold, 58)
                     .accessibilityAddTraits(.isHeader)
-                Text(model.progress.isComplete ? "Every drink, every star" : "Slow coffee, one drop at a time")
+                Text(model.progress.isComplete ? say("Every drink, every star") : say("Slow coffee, one drop at a time"))
                     .typeset(.italic, 17)
             }
             Spacer()
             Button { showsSettings = true } label: { MarkLabel(draw: etchCog) }
-                .accessibilityLabel("Settings")
+                .accessibilityLabel(say("Settings"))
         }
         .padding(.horizontal, Self.margin)
         .padding(.bottom, 16)
@@ -63,20 +64,20 @@ struct MenuView: View {
         // The axis of the glass, where the block ends.
         let axis = width - side - 98 * typeScale
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Next order")
+            Text(say("Next order"))
                 .typeset(.italic, 17)
             Text(drink.name)
                 .typeset(.bold, 33, leading: 0.08)
                 .minimumScaleFactor(0.7)
-            Text(drink.english)
+            Text(say(drink.english))
                 .typeset(.regular, 16)
                 .padding(.top, 4)
             Spacer(minLength: 14)
-            Button("Make it") { model.start(drink) }
+            Button(say("Make it")) { model.start(drink) }
                 .buttonStyle(BlockButtonStyle())
                 .disabled(!art.isReady)
                 .accessibilityIdentifier("next-order")
-                .accessibilityLabel("Make \(drink.name)")
+                .accessibilityLabel(say("Make %1", drink.name))
                 .frame(width: 164 * typeScale)
         }
         .frame(width: 176 * typeScale, alignment: .leading)
@@ -114,19 +115,19 @@ struct MenuView: View {
         if let drink = model.progress.cupOfTheDay(day) {
             let done = model.progress.days.contains(day)
             errand(
-                title: "Cup of the day",
-                name: done ? "Stamped for today" : drink.name,
+                title: say("Cup of the day"),
+                name: done ? say("Stamped for today") : drink.name,
                 words: stampWords,
-                button: done ? nil : "Make it",
+                button: done ? nil : say("Make it"),
                 id: "daily"
             ) { model.start(drink) }
         }
         if let visit = model.progress.visitor {
             errand(
-                title: "\(visit.regular.name) is at the door",
+                title: say("%1 is at the door", visit.regular.name),
                 name: visit.drink.name,
-                words: "“\(visit.regular.asks)”",
-                button: "Serve",
+                words: "“\(say(visit.regular.asks))”",
+                button: say("Serve"),
                 id: "visitor"
             ) { model.start(visit.drink, for: visit.regular) }
         }
@@ -134,8 +135,8 @@ struct MenuView: View {
 
     private var stampWords: String {
         let count = model.progress.days.count
-        if count == 0 { return "Make it for a stamp." }
-        return count == 1 ? "1 stamp so far" : "\(count) stamps so far"
+        if count == 0 { return say("Make it for a stamp.") }
+        return count == 1 ? say("1 stamp so far") : say("%1 stamps so far", "\(count)")
     }
 
     private func errand(title: String, name: String, words: String, button: String?, id: String, action: @escaping () -> Void) -> some View {
@@ -162,25 +163,14 @@ struct MenuView: View {
     }
 
     private var modePicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 0) {
-                ForEach(GameModel.Mode.allCases) { mode in
-                    let chosen = model.mode == mode
-                    Button { model.mode = mode } label: {
-                        Text(mode.title)
-                            .typeset(chosen ? .bold : .regular, 19)
-                            .foregroundStyle(chosen ? Theme.light : Theme.ink)
-                            .frame(maxWidth: .infinity, minHeight: 44 * typeScale)
-                            .paperFrame(chosen ? Theme.ink : Theme.paper)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(chosen ? .isSelected : [])
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Mode")
-            Text(model.mode == .cafe ? "Follow the recipe and earn up to three stars." : "No scores. Just make coffee.")
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 10) {
+            BlockPicker(
+                label: say("Mode"),
+                options: [(GameModel.Mode.cafe, say("Café")), (.relaxed, say("Relaxed"))],
+                choice: $model.mode
+            )
+            Text(model.mode == .cafe ? say("Follow the recipe and earn up to three stars.") : say("No scores. Just make coffee."))
                 .typeset(.regular, 16)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -213,7 +203,7 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 6) {
             Rule()
             HStack(alignment: .center, spacing: 8) {
-                Text("Make your own")
+                Text(say("Make your own"))
                     .typeset(.bold, 26)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
@@ -221,9 +211,9 @@ struct MenuView: View {
                 JarIcon(ingredient: .ice, size: 0.56)
             }
             .padding(.top, 12)
-            Text("All ten ingredients, no recipe.")
+            Text(say("All ten ingredients, no recipe."))
                 .typeset(.regular, 16)
-            Button("Start a cup") { model.start(nil) }
+            Button(say("Start a cup")) { model.start(nil) }
                 .buttonStyle(BlockButtonStyle(solid: false))
                 .disabled(!art.isReady)
                 .accessibilityIdentifier("own-drink")
@@ -236,6 +226,7 @@ struct MenuView: View {
 /// A drink is only the outline of a glass until it opens.
 private struct DrinkCell: View {
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.words) private var say
     let drink: Drink
     let portrait: Image?
     let isUnlocked: Bool
@@ -268,9 +259,14 @@ private struct DrinkCell: View {
         .disabled(!isUnlocked)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(drink.name), \(drink.english)")
-        .accessibilityValue(isUnlocked ? "\(stars) of 3 stars\(isSealed ? ", gold seal" : "")" : "Locked. Make the drink before it to open it.")
+        .accessibilityLabel("\(drink.name), \(say(drink.english))")
+        .accessibilityValue(state)
         .accessibilityAction { if isUnlocked { action() } }
+    }
+
+    private var state: String {
+        guard isUnlocked else { return say("Locked. Make the drink before it to open it.") }
+        return isSealed ? say("%1 of 3 stars, gold seal", "\(stars)") : say("%1 of 3 stars", "\(stars)")
     }
 
     private var glass: some View {
