@@ -11,8 +11,9 @@ struct SettingsView: View {
             List {
                 Section {
                     Toggle("Sound", isOn: $model.soundOn)
+                    Toggle("Music", isOn: $model.musicOn)
                     Toggle("Haptics", isOn: $model.hapticsOn)
-                    note("Sound follows the silent switch and plays along with your own music.")
+                    note("Sound follows the silent switch. The music waits while you play your own.")
                 }
                 .row()
                 Section {

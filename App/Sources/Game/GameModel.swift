@@ -26,6 +26,7 @@ final class GameModel {
         static let mode = "mode"
         static let sound = "sound"
         static let haptics = "haptics"
+        static let music = "music"
     }
 
     // Saved
@@ -37,6 +38,12 @@ final class GameModel {
         didSet {
             sounds.isOn = soundOn
             defaults.set(soundOn, forKey: Key.sound)
+        }
+    }
+    var musicOn: Bool {
+        didSet {
+            sounds.musicOn = musicOn
+            defaults.set(musicOn, forKey: Key.music)
         }
     }
     var hapticsOn: Bool {
@@ -75,15 +82,18 @@ final class GameModel {
         #if DEBUG
         // Used by the UI test, so that every run starts from the same place.
         if CommandLine.arguments.contains("-freshStart") {
-            for key in [Key.progress, Key.mode, Key.sound, Key.haptics] { defaults.removeObject(forKey: key) }
+            for key in [Key.progress, Key.mode, Key.sound, Key.music, Key.haptics] { defaults.removeObject(forKey: key) }
         }
         #endif
         progress = PlayerProgress(saved: defaults.data(forKey: Key.progress))
         mode = Mode(rawValue: defaults.string(forKey: Key.mode) ?? "") ?? .cafe
         soundOn = defaults.object(forKey: Key.sound) as? Bool ?? true
+        musicOn = defaults.object(forKey: Key.music) as? Bool ?? true
         hapticsOn = defaults.object(forKey: Key.haptics) as? Bool ?? true
         sounds.isOn = soundOn
+        sounds.musicOn = musicOn
         haptics.isOn = hapticsOn
+        Task { [sounds] in await sounds.load() }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
         #if DEBUG
         if CommandLine.arguments.contains("-unlockAll") {
@@ -142,6 +152,7 @@ final class GameModel {
     func add(_ ingredient: Ingredient) {
         guard let stage, stage.add(ingredient) else { return }
         added.insert(ingredient)
+        sounds.tap()
         haptics.tap(0.5)
     }
 
@@ -157,10 +168,12 @@ final class GameModel {
         clock.stop()
         stage?.release()
         sounds.stop()
+        sounds.stopMusic()
         haptics.stop()
     }
 
     func resume() {
+        sounds.startMusic()
         guard stage != nil else { return }
         sounds.start()
         haptics.start()
@@ -196,7 +209,10 @@ final class GameModel {
         if canAdd != stage.readyToAdd { canAdd = stage.readyToAdd }
         let text = currentHint(stage)
         if hint != text { hint = text }
-        if step == .served, !showsResult, stage.stepTime > 1.4 { showsResult = true }
+        if step == .served, !showsResult, stage.stepTime > 1.4 {
+            showsResult = true
+            sounds.playResult(stars: result?.stars ?? 0, unlocked: result?.unlocked != nil)
+        }
     }
 
     #if DEBUG
@@ -231,6 +247,7 @@ final class GameModel {
         switch session.step {
         case .scoop:
             if stage.needsMore { return "A little more coffee" }
+            if stage.heaped { return stage.pressing ? "Stop there" : "That is enough" }
             return "Hold to add coffee"
         case .bloom:
             if session.water >= BrewSession.bloomMinimum {

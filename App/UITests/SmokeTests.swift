@@ -19,11 +19,12 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 20))
 
         repeatWhile("add coffee", "more coffee", limit: 10) { hold(1.5) }
+        waitUntil("wet", seconds: 10)
         picture("touch-2-grounds")
 
         // Wet the coffee, then wait for the bloom to finish. One press can be too short on a slow machine.
         repeatWhile("wet the coffee", limit: 5) { hold(1.0) }
-        waitWhile("bloom", seconds: 10)
+        waitUntil("Pour", seconds: 15)
         repeatWhile("Pour", limit: 12) { hold(1.5) }
         picture("touch-3-filled")
 

@@ -12,6 +12,8 @@ final class FrameClock: NSObject {
         guard link == nil else { return }
         last = 0
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        // Slow coffee does not need 120 frames a second, and the battery lasts longer.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         self.link = link
     }
