@@ -28,7 +28,7 @@ struct RootView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: model.stage == nil)
             .task(id: size) {
-                await art.prepare(size: size, safeBottom: insets.bottom, scale: displayScale, next: model.progress.nextDrink)
+                await art.prepare(size: size, safeTop: insets.top, safeBottom: insets.bottom, scale: displayScale, next: model.progress.nextDrink)
             }
         }
         .environment(\.typeScale, art.typeScale)

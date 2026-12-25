@@ -37,6 +37,7 @@ private struct Typeset: ViewModifier {
     let face: Face
     let size: CGFloat
     let grows: Bool
+    let leading: CGFloat
 
     func body(content: Content) -> some View {
         let points = size * typeScale
@@ -45,13 +46,15 @@ private struct Typeset: ViewModifier {
                 ? Font.custom(face.rawValue, size: points, relativeTo: .body)
                 : Font.custom(face.rawValue, fixedSize: points)
         )
+        .lineSpacing(points * leading)
     }
 }
 
 extension View {
-    /// `grows` follows the text size that the player chose in Settings.
-    func typeset(_ face: Face, _ size: CGFloat, grows: Bool = true) -> some View {
-        modifier(Typeset(face: face, size: size, grows: grows))
+    /// `grows` follows the text size that the player chose in Settings. `leading` is the
+    /// space between lines, as a share of the size.
+    func typeset(_ face: Face, _ size: CGFloat, grows: Bool = true, leading: CGFloat = 0.24) -> some View {
+        modifier(Typeset(face: face, size: size, grows: grows, leading: leading))
     }
 
     /// Paper with a hard edge.

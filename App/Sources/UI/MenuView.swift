@@ -40,7 +40,7 @@ struct MenuView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: -4 * typeScale) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text("Phin")
                     .typeset(.bold, 58)
                     .accessibilityAddTraits(.isHeader)
@@ -65,8 +65,7 @@ struct MenuView: View {
             Text("Next order")
                 .typeset(.italic, 17)
             Text(drink.name)
-                .typeset(.bold, 33)
-                .lineSpacing(-4)
+                .typeset(.bold, 33, leading: 0.08)
                 .minimumScaleFactor(0.7)
             Text(drink.english)
                 .typeset(.regular, 16)
@@ -188,7 +187,7 @@ private struct DrinkCell: View {
             VStack(spacing: 5) {
                 glass
                 Text(drink.name)
-                    .typeset(.bold, 17)
+                    .typeset(.bold, 17, leading: 0.1)
                     .foregroundStyle(isUnlocked ? Theme.ink : Theme.soft)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)

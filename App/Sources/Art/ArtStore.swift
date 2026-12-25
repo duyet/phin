@@ -14,6 +14,7 @@ final class ArtStore {
     private(set) var heroes: [String: Image] = [:]
     /// Words and controls grow a little on larger screens.
     private(set) var typeScale: CGFloat = 1
+    private(set) var safeTop: CGFloat = 0
     private(set) var safeBottom: CGFloat = 0
 
     @ObservationIgnored private var heroPrints: [String: Print] = [:]
@@ -27,7 +28,7 @@ final class ArtStore {
     /// Height of the row of jars before it is scaled.
     static let trayHeight: CGFloat = 116
 
-    func prepare(size: CGSize, safeBottom: CGFloat, scale: CGFloat, next: Drink) async {
+    func prepare(size: CGSize, safeTop: CGFloat, safeBottom: CGFloat, scale: CGFloat, next: Drink) async {
         guard size.width > 1, size.height > 1, size != paintedFor else { return }
         let unit = min(size.width / 390, size.height / 640)
         let type = clamp(min(unit, size.height / 844), 1, 1.35)
@@ -62,6 +63,7 @@ final class ArtStore {
             portraits = painted
         }
         paintedFor = size
+        self.safeTop = safeTop
         self.safeBottom = safeBottom
         typeScale = type
         frame = new

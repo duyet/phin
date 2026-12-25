@@ -18,7 +18,8 @@ struct PlayView: View {
                     if model.showsResult, let result = model.result {
                         ResultCard(result: result)
                             .padding(.horizontal, 4)
-                            .padding(.top, 10)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: cardRoom)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     Spacer(minLength: 0)
@@ -46,6 +47,12 @@ struct PlayView: View {
         .animation(.easeOut(duration: 0.25), value: showsCleanTip)
         .animation(.easeOut(duration: 0.3), value: model.hint.isEmpty)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    /// The paper between the buttons at the top and the colour behind the glass.
+    private var cardRoom: CGFloat {
+        guard let frame = art.frame else { return 0 }
+        return max(0, frame.y(404) * frame.unit - art.safeTop - 6 - 46 * typeScale)
     }
 
     private var showsHint: Bool { !model.isClean && !model.hint.isEmpty }
@@ -256,7 +263,7 @@ private struct TrayView: View {
     var body: some View {
         let jars = model.tray
         let screen = art.frame.map { $0.vw * $0.unit } ?? 390
-        let cell = clamp(screen / CGFloat(jars.count), 78 * typeScale, 128 * typeScale)
+        let cell = clamp(screen / CGFloat(jars.count), 75 * typeScale, 128 * typeScale)
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(jars, id: \.self) { jar in
@@ -282,11 +289,10 @@ private struct TrayView: View {
                 JarIcon(ingredient: jar, size: 0.94)
                 if !model.isClean {
                     Text(jar.name)
-                        .typeset(.regular, 15, grows: false)
+                        .typeset(.regular, 15, grows: false, leading: 0.06)
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                        .lineSpacing(-3)
                         .frame(height: 42 * typeScale, alignment: .top)
                 }
             }
