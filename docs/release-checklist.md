@@ -32,9 +32,9 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 - [x] Vietnamese name, text and screenshots from `store/listing.vi.md`
 - [x] Build 0.1.1 (4) chosen
 - [x] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish
-- [ ] **Owner:** Business: sign the Paid Apps Agreement, and fill in tax and bank. A paid
+- [x] **Owner:** Business: sign the Paid Apps Agreement, and fill in tax and bank. A paid
       app cannot go on sale without this
-- [ ] **Owner:** Business: say whether you are a trader under the EU Digital Services Act.
+- [x] **Owner:** Business: say whether you are a trader under the EU Digital Services Act.
       A trader's contact details are shown on the App Store page
 
 ## 4. Submit and launch
