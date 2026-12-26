@@ -31,7 +31,7 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 - [x] Review notes (`store/review-notes.md`) and contact details
 - [x] Vietnamese name, text and screenshots from `store/listing.vi.md`
 - [x] Build 0.1.1 (4) chosen
-- [ ] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish
+- [x] **Owner:** App Privacy: "No, we do not collect data from this app", then Publish
 - [ ] **Owner:** Business: sign the Paid Apps Agreement, and fill in tax and bank. A paid
       app cannot go on sale without this
 - [ ] **Owner:** Business: say whether you are a trader under the EU Digital Services Act.
@@ -39,7 +39,7 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 
 ## 4. Submit and launch
 
-- [ ] **Owner:** say go. Then submit for review
+- [x] Submitted 0.1.1 (4) for review on 2026-12-26
 - [ ] Answer App Review if they ask something
 - [ ] Release it by hand after approval, check the store page and the price, and buy it once
 - [ ] Add the App Store link to the website and the README
