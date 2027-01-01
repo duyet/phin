@@ -107,6 +107,10 @@ final class GameModel {
         sounds.isOn = soundOn
         sounds.musicOn = musicOn
         haptics.isOn = hapticsOn
+        sounds.onInterruptionEnd = { [weak self] in
+            // The haptic engine stops with the sound. It is only needed while a cup is made.
+            if self?.stage != nil { self?.haptics.start() }
+        }
         Task { [sounds] in await sounds.load() }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
         #if DEBUG
