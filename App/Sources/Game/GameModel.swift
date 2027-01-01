@@ -35,6 +35,8 @@ final class GameModel {
 
     // Saved
     private(set) var progress: PlayerProgress
+    /// Whole days on the player's own calendar. Stored, so that the menu changes with it.
+    private(set) var today = 0
     var mode: Mode {
         didSet { defaults.set(mode.rawValue, forKey: Key.mode) }
     }
@@ -107,8 +109,13 @@ final class GameModel {
         sounds.isOn = soundOn
         sounds.musicOn = musicOn
         haptics.isOn = hapticsOn
+        sounds.onInterruptionEnd = { [weak self] in
+            // The haptic engine stops with the sound. It is only needed while a cup is made.
+            if self?.stage != nil { self?.haptics.start() }
+        }
         Task { [sounds] in await sounds.load() }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
+        refreshDay()
         #if DEBUG
         if CommandLine.arguments.contains("-unlockAll") {
             for (index, drink) in DrinkMenu.drinks.enumerated() { progress.record(drink, stars: index % 4 == 3 ? 2 : 3) }
@@ -125,11 +132,11 @@ final class GameModel {
 
     // MARK: Cups
 
-    /// Whole days on the player's own calendar.
-    var today: Int {
+    private func refreshDay() {
         let calendar = Calendar.current
         let start = Date(timeIntervalSinceReferenceDate: 0)
-        return calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: .now)).day ?? 0
+        let day = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: .now)).day ?? 0
+        if day != today { today = day }
     }
 
     var drink: Drink? { stage?.session.drink }
@@ -178,6 +185,7 @@ final class GameModel {
         result = nil
         showsResult = false
         isClean = false
+        refreshDay()
     }
 
     func add(_ ingredient: Ingredient) {
@@ -205,6 +213,7 @@ final class GameModel {
     }
 
     func resume() {
+        refreshDay()
         sounds.startMusic()
         guard stage != nil else { return }
         sounds.start()
@@ -266,6 +275,7 @@ final class GameModel {
         let wasComplete = progress.isComplete
         let hadSeal = session.drink.map { progress.hasSeal($0) } ?? false
         let hadThree = session.drink.map { progress.bestStars(for: $0) == 3 } ?? false
+        refreshDay()
         let stamped = session.drink.map { progress.stamp(today, for: $0) } ?? false
         let sealed = score?.isSealed ?? false
         let unlocked = progress.record(session.drink, stars: score?.stars, sealed: sealed)

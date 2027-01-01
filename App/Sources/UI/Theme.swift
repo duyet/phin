@@ -138,7 +138,7 @@ struct BlockButtonStyle: ButtonStyle {
         configuration.label
             .typeset(.bold, 20)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.5)
             .foregroundStyle(solid != pressed ? Theme.light : Theme.ink)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 50 * typeScale)

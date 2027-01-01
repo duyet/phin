@@ -6,6 +6,7 @@ struct MenuView: View {
     @Environment(\.words) private var say
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var showsSettings = false
 
     /// Words keep to a column in the middle of a wide screen.
@@ -140,10 +141,15 @@ struct MenuView: View {
     }
 
     private func errand(title: String, name: String, words: String, button: String?, id: String, action: @escaping () -> Void) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        // With very large text there is no room beside the words, so the button goes under them.
+        let large = textSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).typeset(.italic, 16)
-                Text(name).typeset(.bold, 22).minimumScaleFactor(0.7).lineLimit(1)
+                Text(name).typeset(.bold, 22).minimumScaleFactor(0.7).lineLimit(large ? nil : 1)
                 Text(words).typeset(.regular, 16).foregroundStyle(Theme.soft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,7 +159,7 @@ struct MenuView: View {
                     .disabled(!art.isReady)
                     .accessibilityIdentifier(id)
                     .accessibilityLabel("\(button): \(name)")
-                    .frame(width: 112 * typeScale)
+                    .frame(width: large ? nil : 112 * typeScale)
             } else {
                 GoldSeal(radius: 15).accessibilityHidden(true)
             }

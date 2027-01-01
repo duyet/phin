@@ -6,6 +6,7 @@ struct PlayView: View {
     @Environment(GameModel.self) private var model
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsCleanTip = false
     /// Room that the status bar gives up when it hides. The buttons stay where they are.
     let topGap: CGFloat
@@ -23,7 +24,7 @@ struct PlayView: View {
                             .padding(.horizontal, 4)
                             .padding(.vertical, 10)
                             .frame(minHeight: cardRoom)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(dropping)
                     }
                     Spacer(minLength: 0)
                 }
@@ -38,9 +39,9 @@ struct PlayView: View {
                     TrayView()
                         .padding(.bottom, showsHint ? 0 : art.safeBottom)
                         .background(Theme.milk)
-                        .transition(.move(edge: .bottom))
+                        .transition(rising)
                 }
-                if showsHint { hint.transition(.move(edge: .bottom)) }
+                if showsHint { hint.transition(rising) }
             }
             .ignoresSafeArea(edges: .bottom)
         }
@@ -50,7 +51,28 @@ struct PlayView: View {
         .animation(.easeOut(duration: 0.25), value: showsCleanTip)
         .animation(.easeOut(duration: 0.3), value: model.hint.isEmpty)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // VoiceOver does not see the picture change, so say what to do next and how it went.
+        .onChange(of: spoken) {
+            if !spoken.isEmpty { AccessibilityNotification.Announcement(AttributedString(spoken)).post() }
+        }
+        .onChange(of: model.showsResult) { announceResult() }
     }
+
+    /// The hint, except in the drip, where it counts every drop and would never stop talking.
+    private var spoken: String { model.step == .drip ? "" : model.hint }
+
+    private func announceResult() {
+        guard model.showsResult, let result = model.result else { return }
+        var words: [String] = []
+        if let stars = result.stars { words.append(say("%1 of 3 stars", "\(stars)")) }
+        words.append(result.comment)
+        if let unlocked = result.unlocked { words.append(say("New on the menu: %1", unlocked.name)) }
+        AccessibilityNotification.Announcement(AttributedString(words.joined(separator: ". "))).post()
+    }
+
+    /// How the result card, the jars and the hint come in. With Reduce Motion they do not slide.
+    private var dropping: AnyTransition { reduceMotion ? .opacity : AnyTransition.move(edge: .top).combined(with: .opacity) }
+    private var rising: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom) }
 
     /// The paper between the buttons at the top and the colour behind the glass.
     private var cardRoom: CGFloat {
@@ -191,6 +213,8 @@ private struct StageView: View {
                     stage.drag(frame.stageX(value.location.x, stage), frame.stageY(value.location.y, stage))
                 }
             }
+            // A tap can be over before the view sees `isTouching` change, so end it here too.
+            .onEnded { _ in model.stage?.release() }
     }
 }
 
@@ -218,6 +242,7 @@ private struct StagePicture: View {
 /// What the customer asked for.
 private struct OrderSlip: View {
     @Environment(\.words) private var say
+    @Environment(\.dynamicTypeSize) private var textSize
     let drink: Drink?
     let regular: Regular?
 
@@ -232,7 +257,8 @@ private struct OrderSlip: View {
                 Text("\(regular.name): \(say(regular.asks))")
                     .typeset(.italic, 15)
                     .foregroundStyle(Theme.copper)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                     .minimumScaleFactor(0.7)
             }
             if let drink {

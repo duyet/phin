@@ -10,6 +10,9 @@ final class SoundPlayer {
         didSet { if !musicOn { music?.pause() } else if musicWanted { startMusic() } }
     }
 
+    /// Called when a call or an alarm is over, for whatever else it stopped.
+    var onInterruptionEnd: (() -> Void)?
+
     private var isWanted = false
     private var isRunning = false
     private var musicWanted = false
@@ -31,6 +34,42 @@ final class SoundPlayer {
         var shots: [String: [AVAudioPlayer]] = [:]
         var loops: [String: AVAudioPlayer] = [:]
         var music: AVAudioPlayer?
+    }
+
+    /// A call, an alarm or other music can come while the game stays on the screen,
+    /// so waiting for the app to become active again is not enough.
+    init() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard type == AVAudioSession.InterruptionType.ended.rawValue else { return }
+            MainActor.assumeIsolated { self?.recover() }
+        }
+        center.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] note in
+            let type = note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt
+            let began = type == AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue
+            MainActor.assumeIsolated { self?.otherAudio(began: began) }
+        }
+    }
+
+    /// The system stopped the players. Start again what was wanted.
+    private func recover() {
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if isWanted {
+            isRunning = false
+            start()
+        }
+        if musicWanted { startMusic() }
+        onInterruptionEnd?()
+    }
+
+    /// The player's own music started or stopped.
+    private func otherAudio(began: Bool) {
+        if began {
+            music?.pause()
+        } else if musicWanted {
+            startMusic()
+        }
     }
 
     /// Opening the files takes long enough to drop frames, so it happens once, in the

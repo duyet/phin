@@ -44,9 +44,9 @@ jobs:
   testflight:
     name: Archive and upload
     needs: check
-    # Every second try, by hand or from retry.yml, goes to GitHub's other pool of Macs.
-    # The build number is the run number, which a second try keeps.
-    runs-on: ${{ contains(fromJSON('[2, 4, 6, 8, 10, 12]'), fromJSON(github.run_attempt)) && 'macos-26' || 'xcode-27' }}
+    # Only this pool has Xcode 27, so a second try stays on it. The build number is the
+    # run number, which a second try keeps.
+    runs-on: xcode-27
     timeout-minutes: 60
     # Add yourself as a required reviewer of this environment in the repository settings.
     environment: release
@@ -72,7 +72,11 @@ jobs:
           persist-credentials: false
 
       - name: Select Xcode
-        run: tools/select-xcode.sh
+        run: |
+          tools/select-xcode.sh
+          # App Store Connect takes only iOS 27 SDK builds from April 2027 (ITMS-90725).
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          [ "${sdk%%.*}" -ge 27 ] || { echo "::error::iOS SDK $sdk is older than 27"; exit 1; }
 
       - name: Generate the Xcode project
         run: |

@@ -46,6 +46,7 @@ swift test --package-path Packages/PhinCore
 | `tools/preview` | Draws the Swift art and plays a cup on Linux, without a Mac. |
 | `tools/make_sounds.py` | Makes every sound file. |
 | `store` | App Store text. |
+| `tools/app_store.py` | Prepares and submits a version in App Store Connect, from the App Store workflow. |
 | `site` | The website, [phin.duyet.net](https://phin.duyet.net), with the privacy, terms and support pages. |
 | `docs` | The plan to go live and release checklist. |
 

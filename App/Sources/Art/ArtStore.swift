@@ -38,6 +38,9 @@ final class ArtStore {
             width: size.width, height: size.height, safeBottom: safeBottom, trayPoints: Self.trayHeight * type
         )
 
+        // Nothing is finished for this size yet, so coming back to the last one engraves again.
+        paintedFor = .zero
+
         #if DEBUG
         let start = Date.now
         defer {
@@ -51,6 +54,12 @@ final class ArtStore {
         self.safeBottom = safeBottom
         typeScale = type
         frame = new
+
+        // A window that is being resized asks for many sizes in a row. Wait until it rests.
+        if isReady {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+        }
 
         // The menu first, because that is what the player sees first.
         let density = scale * type
@@ -74,7 +83,7 @@ final class ArtStore {
         makeHero(for: next)
 
         let stage = await Self.engrave(stageEtchings(), density: scale * new.unit * new.q)
-        guard paintedFor == size else { return }
+        guard !Task.isCancelled, paintedFor == size else { return }
         prints = stage
     }
 
@@ -113,7 +122,10 @@ final class ArtStore {
     private nonisolated static func engrave(_ list: [Etching], density: CGFloat) async -> [String: Print] {
         await withTaskGroup(of: Plate?.self) { group in
             for (index, etching) in list.enumerated() {
-                group.addTask(priority: .userInitiated) { plate(etching, seed: 101 + index * 7, density: density) }
+                group.addTask(priority: .userInitiated) {
+                    // Not worth finishing for a size that is already gone.
+                    Task.isCancelled ? nil : plate(etching, seed: 101 + index * 7, density: density)
+                }
             }
             var prints: [String: Print] = [:]
             for await plate in group {
