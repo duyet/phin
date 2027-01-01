@@ -6,6 +6,7 @@ struct PlayView: View {
     @Environment(GameModel.self) private var model
     @Environment(ArtStore.self) private var art
     @Environment(\.typeScale) private var typeScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsCleanTip = false
     /// Room that the status bar gives up when it hides. The buttons stay where they are.
     let topGap: CGFloat
@@ -23,7 +24,7 @@ struct PlayView: View {
                             .padding(.horizontal, 4)
                             .padding(.vertical, 10)
                             .frame(minHeight: cardRoom)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                     }
                     Spacer(minLength: 0)
                 }
@@ -38,9 +39,9 @@ struct PlayView: View {
                     TrayView()
                         .padding(.bottom, showsHint ? 0 : art.safeBottom)
                         .background(Theme.milk)
-                        .transition(.move(edge: .bottom))
+                        .transition(rising)
                 }
-                if showsHint { hint.transition(.move(edge: .bottom)) }
+                if showsHint { hint.transition(rising) }
             }
             .ignoresSafeArea(edges: .bottom)
         }
@@ -51,6 +52,9 @@ struct PlayView: View {
         .animation(.easeOut(duration: 0.3), value: model.hint.isEmpty)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
+
+    /// How the jars and the hint come in. With Reduce Motion they do not slide.
+    private var rising: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom) }
 
     /// The paper between the buttons at the top and the colour behind the glass.
     private var cardRoom: CGFloat {
