@@ -1,0 +1,41 @@
+name: App Store
+
+# Run by hand after a TestFlight upload. "prepare" fills in the version and "submit" sends it to App
+# Review. The release environment holds the key and only lets main and v* tags use it.
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "tools/app_store.py steps: status, prepare, submit"
+        required: true
+        default: "status"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appstore
+  cancel-in-progress: false
+
+jobs:
+  appstore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the JWT signer
+        run: pip install --quiet 'pyjwt==2.15.1' 'cryptography==51.0.0'
+
+      - name: Run the steps
+        env:
+          STEPS: ${{ inputs.steps }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          read -r -a steps <<< "$STEPS"
+          python3 tools/app_store.py "${steps[@]}"
