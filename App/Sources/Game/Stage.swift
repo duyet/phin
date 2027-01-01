@@ -400,7 +400,12 @@ final class Stage {
         if active && !pouring && self.session.grounds > 0 {
             self.idle += dt
             if self.idle > 0.7 && self.grains.isEmpty {
-                if !self.session.finishGrounds() { self.needsMore = true }
+                if self.session.finishGrounds() {
+                    // A finger still down from scooping a full phin must not start the kettle.
+                    self.pressing = false
+                } else {
+                    self.needsMore = true
+                }
             }
         }
     }
