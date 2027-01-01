@@ -24,7 +24,7 @@ struct PlayView: View {
                             .padding(.horizontal, 4)
                             .padding(.vertical, 10)
                             .frame(minHeight: cardRoom)
-                            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                            .transition(dropping)
                     }
                     Spacer(minLength: 0)
                 }
@@ -53,7 +53,7 @@ struct PlayView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         // VoiceOver does not see the picture change, so say what to do next and how it went.
         .onChange(of: spoken) {
-            if !spoken.isEmpty { AccessibilityNotification.Announcement(spoken).post() }
+            if !spoken.isEmpty { AccessibilityNotification.Announcement(AttributedString(spoken)).post() }
         }
         .onChange(of: model.showsResult) { announceResult() }
     }
@@ -67,10 +67,11 @@ struct PlayView: View {
         if let stars = result.stars { words.append(say("%1 of 3 stars", "\(stars)")) }
         words.append(result.comment)
         if let unlocked = result.unlocked { words.append(say("New on the menu: %1", unlocked.name)) }
-        AccessibilityNotification.Announcement(words.joined(separator: ". ")).post()
+        AccessibilityNotification.Announcement(AttributedString(words.joined(separator: ". "))).post()
     }
 
-    /// How the jars and the hint come in. With Reduce Motion they do not slide.
+    /// How the result card, the jars and the hint come in. With Reduce Motion they do not slide.
+    private var dropping: AnyTransition { reduceMotion ? .opacity : AnyTransition.move(edge: .top).combined(with: .opacity) }
     private var rising: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom) }
 
     /// The paper between the buttons at the top and the colour behind the glass.
