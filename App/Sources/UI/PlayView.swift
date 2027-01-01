@@ -191,6 +191,8 @@ private struct StageView: View {
                     stage.drag(frame.stageX(value.location.x, stage), frame.stageY(value.location.y, stage))
                 }
             }
+            // A tap can be over before the view sees `isTouching` change, so end it here too.
+            .onEnded { _ in model.stage?.release() }
     }
 }
 
