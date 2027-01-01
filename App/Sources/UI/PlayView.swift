@@ -241,6 +241,7 @@ private struct StagePicture: View {
 /// What the customer asked for.
 private struct OrderSlip: View {
     @Environment(\.words) private var say
+    @Environment(\.dynamicTypeSize) private var textSize
     let drink: Drink?
     let regular: Regular?
 
@@ -255,7 +256,8 @@ private struct OrderSlip: View {
                 Text("\(regular.name): \(say(regular.asks))")
                     .typeset(.italic, 15)
                     .foregroundStyle(Theme.copper)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                     .minimumScaleFactor(0.7)
             }
             if let drink {
