@@ -52,9 +52,9 @@ SIMPLE AND PRIVATE
 
 An order takes about a minute. Take your time.
 
-## What's new (version 0.1.1)
+## What's new (version 0.1.2)
 
-First release.
+Music and vibration now come back after a call or alarm, the cup of the day updates each new day, and water no longer starts pouring before you touch again. Better support for VoiceOver, Reduce Motion, large text and resizing on iPad.
 
 ## URLs
 
