@@ -51,6 +51,23 @@ struct PlayView: View {
         .animation(.easeOut(duration: 0.25), value: showsCleanTip)
         .animation(.easeOut(duration: 0.3), value: model.hint.isEmpty)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // VoiceOver does not see the picture change, so say what to do next and how it went.
+        .onChange(of: spoken) {
+            if !spoken.isEmpty { AccessibilityNotification.Announcement(spoken).post() }
+        }
+        .onChange(of: model.showsResult) { announceResult() }
+    }
+
+    /// The hint, except in the drip, where it counts every drop and would never stop talking.
+    private var spoken: String { model.step == .drip ? "" : model.hint }
+
+    private func announceResult() {
+        guard model.showsResult, let result = model.result else { return }
+        var words: [String] = []
+        if let stars = result.stars { words.append(say("%1 of 3 stars", "\(stars)")) }
+        words.append(result.comment)
+        if let unlocked = result.unlocked { words.append(say("New on the menu: %1", unlocked.name)) }
+        AccessibilityNotification.Announcement(words.joined(separator: ". ")).post()
     }
 
     /// How the jars and the hint come in. With Reduce Motion they do not slide.
