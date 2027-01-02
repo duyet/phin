@@ -88,6 +88,9 @@ final class GameModel {
     /// When a jar that is not in the order last went in, on the clock of the stage.
     @ObservationIgnored private var strayAt: CGFloat = -9
     @ObservationIgnored private let defaults: UserDefaults
+    /// Progress is saved in order, away from the main thread: making the first JSON after a
+    /// launch held a frame up for one to two seconds on the simulators that CI uses.
+    @ObservationIgnored private let saving = DispatchQueue(label: "net.duyet.phin.saving", qos: .userInitiated)
     @ObservationIgnored private let clock = FrameClock()
     @ObservationIgnored private let sounds = SoundPlayer()
     @ObservationIgnored private let haptics = Haptics()
@@ -113,7 +116,6 @@ final class GameModel {
             // The haptic engine stops with the sound. It is only needed while a cup is made.
             if self?.stage != nil { self?.haptics.start() }
         }
-        Task { [sounds] in await sounds.load() }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
         refreshDay()
         #if DEBUG
@@ -127,7 +129,7 @@ final class GameModel {
 
     func resetProgress() {
         progress = PlayerProgress()
-        defaults.removeObject(forKey: Key.progress)
+        saving.async { [defaults] in defaults.removeObject(forKey: Key.progress) }
     }
 
     // MARK: Cups
@@ -179,6 +181,9 @@ final class GameModel {
 
     func leave() {
         clock.stop()
+        #if DEBUG
+        Meter.shared.closed()
+        #endif
         sounds.stop()
         haptics.stop()
         stage = nil
@@ -207,9 +212,11 @@ final class GameModel {
     func pause() {
         clock.stop()
         stage?.release()
-        sounds.stop()
+        sounds.stop(ringingOut: false)
         sounds.stopMusic()
         haptics.stop()
+        // The app can be ended while it sleeps, so the last cup must be saved by then.
+        saving.sync {}
     }
 
     func resume() {
@@ -224,6 +231,8 @@ final class GameModel {
     private func advance(_ dt: CGFloat) {
         guard let stage else { return }
         #if DEBUG
+        let start = Meter.now
+        defer { Meter.shared.stepped(since: start, scene: "\(stage.scene)") }
         if autoplay { playAlone(stage) }
         #endif
         stage.step(dt)
@@ -285,7 +294,9 @@ final class GameModel {
         } else if let score, score.weakest == nil, hadThree, !hadSeal, !sealed {
             words = say("Catch %1 drops in a row in a perfect cup for a gold seal.", "\(BrewSession.aromaGoal)")
         }
-        if let data = progress.encoded() { defaults.set(data, forKey: Key.progress) }
+        saving.async { [defaults, progress] in
+            if let data = progress.encoded() { defaults.set(data, forKey: Key.progress) }
+        }
         result = Result(
             stars: score?.stars,
             comment: words,

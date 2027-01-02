@@ -50,6 +50,10 @@ MỘT QUÁN NHỎ BÊN ĐƯỜNG
 
 Mỗi ly mất khoảng một phút. Cứ thong thả.
 
+## What's new (version 0.1.3)
+
+Xúc cà phê và rót nước mượt hơn: âm thanh không còn làm hình bị khựng.
+
 ## What's new (version 0.1.2)
 
 Nhạc và rung tự trở lại sau cuộc gọi hoặc báo thức, ly hôm nay đổi đúng ngày mới, và nước không còn tự rót khi bạn chưa chạm lại. Hỗ trợ tốt hơn cho VoiceOver, Giảm chuyển động, cỡ chữ lớn và đổi cỡ cửa sổ trên iPad.
