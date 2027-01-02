@@ -144,6 +144,7 @@ final class GameModel {
     var drink: Drink? { stage?.session.drink }
     var isOwnDrink: Bool { stage != nil && drink == nil }
     var isScored: Bool { mode == .cafe && drink != nil }
+    var nextDrink: Drink { progress.nextDrink(scored: mode == .cafe) }
 
     var tray: [Ingredient] {
         DrinkMenu.tray(for: drink, withExtras: isScored)
@@ -175,7 +176,7 @@ final class GameModel {
         if progress.cups % 3 == 0, let visit = progress.visitor {
             start(visit.drink, for: visit.regular)
         } else {
-            start(progress.nextDrink)
+            start(nextDrink)
         }
     }
 

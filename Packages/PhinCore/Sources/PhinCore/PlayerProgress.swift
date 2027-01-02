@@ -11,6 +11,8 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
     public internal(set) var visits: [String: Int]
     /// The days whose cup was made. There is no streak: a missed day costs nothing.
     public internal(set) var days: Set<Int>
+    /// Ids of the drinks made so far, the one made longest ago first.
+    public private(set) var turns: [String]
 
     public init() {
         stars = [:]
@@ -18,6 +20,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         seals = []
         visits = [:]
         days = []
+        turns = []
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -26,6 +29,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         case seals
         case visits
         case days
+        case turns
     }
 
     public init(from decoder: Decoder) throws {
@@ -35,6 +39,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         seals = try values.decodeIfPresent(Set<String>.self, forKey: .seals) ?? []
         visits = try values.decodeIfPresent([String: Int].self, forKey: .visits) ?? [:]
         days = try values.decodeIfPresent(Set<Int>.self, forKey: .days) ?? []
+        turns = try values.decodeIfPresent([String].self, forKey: .turns) ?? []
     }
 
     public func hasServed(_ drink: Drink) -> Bool {
@@ -70,10 +75,18 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         totalStars == DrinkMenu.drinks.count * 3
     }
 
-    /// The next order: the first drink not served yet, then the one with the fewest stars.
-    public var nextDrink: Drink {
+    /// The next order: the first drink not served yet, then the one made longest ago.
+    /// With scores, drinks that still miss a star go first, but never the same one twice in a row.
+    public func nextDrink(scored: Bool) -> Drink {
         if let fresh = DrinkMenu.drinks.first(where: { !hasServed($0) }) { return fresh }
-        return DrinkMenu.drinks.min { bestStars(for: $0) < bestStars(for: $1) } ?? DrinkMenu.drinks[0]
+        let short = DrinkMenu.drinks.filter { scored && bestStars(for: $0) < 3 && $0.id != turns.last }
+        let choices = short.isEmpty ? DrinkMenu.drinks : short
+        return choices.min { turn(of: $0) < turn(of: $1) } ?? DrinkMenu.drinks[0]
+    }
+
+    /// Saves from before 0.1.4 have no turns, so their drinks start in the order of the menu.
+    private func turn(of drink: Drink) -> Int {
+        turns.firstIndex(of: drink.id) ?? -1
     }
 
     /// Records a finished cup. Pass `nil` stars for relaxed mode and `nil` drink for your own recipe.
@@ -83,6 +96,8 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         cups += 1
         guard let drink = drink, let index = DrinkMenu.drinks.firstIndex(where: { $0.id == drink.id }) else { return nil }
         if sealed { seals.insert(drink.id) }
+        turns.removeAll { $0 == drink.id }
+        turns.append(drink.id)
         let next: Drink? = index + 1 < DrinkMenu.drinks.count ? DrinkMenu.drinks[index + 1] : nil
         let wasOpen = next.map { isUnlocked($0) } ?? true
         stars[drink.id] = max(bestStars(for: drink), min(3, max(0, earned ?? 0)))

@@ -145,7 +145,8 @@ final class ProgressTests: XCTestCase {
         XCTAssertEqual(progress.unlockedCount, 1)
         for (index, drink) in DrinkMenu.drinks.enumerated() {
             XCTAssertTrue(progress.isUnlocked(drink))
-            XCTAssertEqual(progress.nextDrink, drink)
+            XCTAssertEqual(progress.nextDrink(scored: true), drink)
+            XCTAssertEqual(progress.nextDrink(scored: false), drink)
             let opened = progress.record(drink, stars: 1)
             XCTAssertEqual(opened, index + 1 < DrinkMenu.drinks.count ? DrinkMenu.drinks[index + 1] : nil)
         }
@@ -186,6 +187,52 @@ final class ProgressTests: XCTestCase {
         XCTAssertNil(progress.record(nil, stars: nil))
         XCTAssertEqual(progress.cups, 1)
         XCTAssertEqual(progress.unlockedCount, 1)
+    }
+
+    /// Every drink served once, in the order of the menu.
+    private func wholeMenu(stars: (Int) -> Int?) -> PlayerProgress {
+        var progress = PlayerProgress()
+        for (index, drink) in DrinkMenu.drinks.enumerated() { progress.record(drink, stars: stars(index)) }
+        return progress
+    }
+
+    /// Takes the next order `count` times and returns the places on the menu. Every cup earns `stars`.
+    private func orders(_ count: Int, from progress: inout PlayerProgress, stars: Int?) -> [Int] {
+        (0..<count).map { _ in
+            let drink = progress.nextDrink(scored: stars != nil)
+            progress.record(drink, stars: stars)
+            return DrinkMenu.drinks.firstIndex(of: drink)!
+        }
+    }
+
+    func testAfterTheWholeMenuEveryDrinkTakesItsTurn() {
+        var relaxed = wholeMenu { _ in nil }
+        XCTAssertEqual(orders(13, from: &relaxed, stars: nil), Array(0..<12) + [0])
+        var complete = wholeMenu { _ in 3 }
+        XCTAssertEqual(orders(13, from: &complete, stars: 3), Array(0..<12) + [0])
+    }
+
+    func testADrinkPickedFromTheMenuGoesToTheBackOfTheLine() {
+        var progress = wholeMenu { _ in 3 }
+        progress.record(DrinkMenu.drinks[0], stars: 3)
+        progress.record(nil, stars: nil)
+        XCTAssertEqual(orders(12, from: &progress, stars: 3), Array(1..<12) + [0])
+    }
+
+    func testDrinksThatMissAStarGoFirstButNotTwiceInARow() {
+        var stuck = wholeMenu { $0 == 5 ? 2 : 3 }
+        XCTAssertEqual(orders(5, from: &stuck, stars: 2), [5, 0, 5, 1, 5])
+        var improving = wholeMenu { [3, 7].contains($0) ? 1 : 3 }
+        XCTAssertEqual(orders(4, from: &improving, stars: 3), [3, 7, 0, 1])
+        var relaxed = wholeMenu { [3, 7].contains($0) ? 1 : 3 }
+        XCTAssertEqual(orders(4, from: &relaxed, stars: nil), [0, 1, 2, 3], "Without scores, stars do not matter")
+    }
+
+    func testTurnsAreKeptInTheSave() {
+        var progress = wholeMenu { _ in 3 }
+        _ = orders(2, from: &progress, stars: 3)
+        let opened = PlayerProgress(saved: progress.encoded())
+        XCTAssertEqual(opened.nextDrink(scored: true), DrinkMenu.drinks[2])
     }
 
     func testSavingAndLoading() throws {
@@ -287,5 +334,13 @@ final class DailyLifeTests: XCTestCase {
         XCTAssertEqual(old.cups, 4)
         XCTAssertEqual(old.bestStars(for: DrinkMenu.drinks[0]), 3)
         XCTAssertTrue(old.days.isEmpty)
+    }
+
+    func testAWholeMenuSavedBeforeTurnsStartsFromTheTop() {
+        let stars = DrinkMenu.drinks.map { "\"\($0.id)\":3" }.joined(separator: ",")
+        var old = PlayerProgress(saved: Data("{\"stars\":{\(stars)},\"cups\":30}".utf8))
+        XCTAssertEqual(old.nextDrink(scored: true), DrinkMenu.drinks[0])
+        old.record(DrinkMenu.drinks[0], stars: 3)
+        XCTAssertEqual(old.nextDrink(scored: true), DrinkMenu.drinks[1])
     }
 }

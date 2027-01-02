@@ -60,7 +60,7 @@ struct MenuView: View {
 
     /// The next order on a block of colour, with its glass half on the block.
     private func nextOrder(width: CGFloat, column: CGFloat) -> some View {
-        let drink = model.progress.nextDrink
+        let drink = model.nextDrink
         let side = (width - column) / 2
         // The axis of the glass, where the block ends.
         let axis = width - side - 98 * typeScale
