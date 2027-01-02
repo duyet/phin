@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: "tools/app_store.py steps: status, feedback, prepare, submit"
+        description: "tools/app_store.py steps: status, feedback, diff, prepare, promo, submit"
         required: true
         default: "status"
       report_key:

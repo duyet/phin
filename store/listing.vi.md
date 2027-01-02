@@ -5,23 +5,23 @@ here (categories, price, addresses) is in `listing.md`. Limits are Apple's.
 
 ## Name (30 characters at most)
 
-Phin: Cà phê chậm
+Phin: Pha cà phê Việt thư giãn
 
 ## Subtitle (30 characters at most)
 
-Rót nước, ngắm từng giọt rơi
+Game quán nhỏ, rót từng giọt
 
 ## Promotional text (170 characters at most)
 
-Cho cà phê vào phin, rót nước, rồi ngắm từng giọt rơi. Mười hai món cà phê Việt, chế độ thư giãn không chấm điểm, và chế độ ẩn nút để quay phim. Không quảng cáo.
+Cho cà phê vào phin, rót nước, rồi ngắm từng giọt rơi. Mười hai món cà phê Việt, chế độ thư giãn không chấm điểm, không quảng cáo, không cần mạng.
 
 ## Keywords (100 characters at most, no spaces after commas)
 
-quán,pha chế,barista,thư giãn,asmr,sữa đá,bạc xỉu,trứng,muối,cốt dừa,nấu ăn,ly,mô phỏng,dễ thương
+chế,đồ uống,nấu ăn,sữa đá,bạc xỉu,trứng,muối,cốt dừa,chill,asmr,không cần mạng,offline,mô phỏng,phố
 
 ## Description
 
-Pha cà phê phin, chậm rãi từng giọt một.
+Một game nhỏ để thư giãn: pha cà phê phin, chậm rãi từng giọt một.
 
 Xúc cà phê. Rót nước nóng rồi chờ cà phê nở. Đậy nắp, ngồi xuống, và ngắm từng giọt rơi vào ly. Chạm đúng lúc giọt rơi, tiếng nhỏ giọt sẽ thành giai điệu. Sau đó thêm sữa đặc, đá, kem muối hay kem trứng, khuấy lên và mời khách.
 

@@ -49,8 +49,9 @@ Deploy: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy --config site/wrangler.js
 - Versions stay at 0.1.x. Change `MARKETING_VERSION` in `project.yml`, merge to `main`, then
   push a matching tag such as `v0.1.1`. Build numbers go up by themselves.
 - After the upload, run the **App Store** workflow from `main`: `gh workflow run appstore.yml -f steps=status`
-  to look, then `-f steps=prepare` and `-f steps=submit`. "What's New" comes from the
-  `## What's new (version x.y.z)` section of `store/listing.md` and `store/listing.vi.md`.
+  to look, then `-f steps=prepare` and `-f steps=submit`. The texts come from `store/listing.md` and
+  `store/listing.vi.md`, "What's New" from their `## What's new (version x.y.z)` section. `-f steps=diff`
+  shows what differs, and `-f steps=promo` sets only the promotional text, also on a live version.
 - Releases are built on GitHub's `xcode-27` pool: App Store Connect wants the iOS 27 SDK from April 2027.
 - Signing uses the `release` environment: `APPLE_TEAM_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
   `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_PRIVATE_KEY` (a Team key with the Admin

@@ -5,11 +5,13 @@ Steps, run in the order given:
   status   read only: versions, their builds and review submissions
   feedback read only: how much feedback testers sent, from which build and device. What they wrote
            stays in App Store Connect, because the log of this public repository is public
-  prepare  create the version in project.yml (or rename the open one), set "What's New"
+  diff     read only: which texts of each version and language differ from store/listing*.md
+  prepare  create the version in project.yml (or rename the open one), set its texts and "What's New"
            from store/listing*.md, attach the newest processed build and keep the review contact
+  promo    set only the promotional text, on every version where Apple lets it change (live ones too)
   submit   send that version to App Review
 
-A new version keeps the text and screenshots of the one before it. The price never changes.
+A new version keeps the screenshots of the one before it. The price never changes.
 Auth comes from the environment: ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY (the .p8 text).
 """
 import json
@@ -28,6 +30,12 @@ BUNDLE_ID = "net.duyet.phin"
 ROOT = Path(__file__).resolve().parent.parent
 LISTINGS = {"en": "store/listing.md", "vi": "store/listing.vi.md"}
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+# Old versions. Every other state takes a new promotional text without a review.
+CLOSED = {"REPLACED_WITH_NEW_VERSION", "REMOVED_FROM_SALE", "DEVELOPER_REMOVED_FROM_SALE", "NOT_APPLICABLE"}
+# App Store Connect field -> heading in store/listing*.md and Apple's limit in characters.
+APP_FIELDS = {"name": ("Name", 30), "subtitle": ("Subtitle", 30)}
+VERSION_FIELDS = {"keywords": ("Keywords", 100), "promotionalText": ("Promotional text", 170),
+                  "description": ("Description", 4000)}
 CONTACT = ("contactFirstName", "contactLastName", "contactEmail", "contactPhone")
 
 
@@ -94,6 +102,31 @@ def whats_new(listing, version):
     return match[1].strip()
 
 
+def listing_text(listing, fields):
+    page = (ROOT / listing).read_text()
+    texts = {}
+    for field, (heading, limit) in fields.items():
+        match = re.search(rf"^## {heading}(?: \([^\n]*\))?\n(.*?)(?=^## |\Z)", page, re.M | re.S)
+        text = match[1].strip() if match else ""
+        if field != "description":
+            # A note for the reader may follow a field of one line.
+            text = text.split("\n\n")[0]
+        if not text:
+            raise SystemExit(f'{listing} has no "{heading}" section')
+        if len(text) > limit:
+            raise SystemExit(f'{listing}: "{heading}" has {len(text)} characters, the limit is {limit}')
+        texts[field] = text
+    return texts
+
+
+def listing_texts(fields):
+    return {language: listing_text(listing, fields) for language, listing in LISTINGS.items()}
+
+
+def differing(row, wanted):
+    return {name: text for name, text in wanted.items() if row["attributes"].get(name) != text}
+
+
 def app_id():
     apps = data(f"/v1/apps?filter[bundleId]={BUNDLE_ID}")
     if not apps:
@@ -134,10 +167,75 @@ def feedback(app):
                   f"comment {'yes' if attributes.get('comment') else 'no'}")
 
 
+def localizations(path, languages):
+    """The localizations that have a listing file. Another language is named and left alone."""
+    found = []
+    for row in data(f"{path}?limit=50") or []:
+        language = row["attributes"]["locale"].split("-")[0]
+        if language in languages:
+            found.append((language, row))
+        else:
+            print(f"{row['attributes']['locale']}: no listing file, left alone")
+    for language in languages:
+        if language not in [item[0] for item in found]:
+            print(f"{language}: NOT in App Store Connect, add the language there first")
+    return found
+
+
+def update(kind, row, wanted, label):
+    change = differing(row, wanted)
+    if change:
+        call("PATCH", f"/v1/{kind}/{row['id']}", resource(kind, change, identifier=row["id"]))
+    print(f"{label} {row['attributes']['locale']}: {', '.join(change) + ' set' if change else 'already as in the repo'}")
+
+
+def state(row):
+    return row["attributes"].get("appStoreState") or row["attributes"].get("state")
+
+
+def diff(app):
+    wanted = wanted_version()
+    app_texts, version_texts = listing_texts(APP_FIELDS), listing_texts(VERSION_FIELDS)
+    for info in data(f"/v1/apps/{app}/appInfos") or []:
+        for language, row in localizations(f"/v1/appInfos/{info['id']}/appInfoLocalizations", app_texts):
+            print(f"app info {state(info)} {row['attributes']['locale']}: "
+                  f"{', '.join(differing(row, app_texts[language])) or 'same'}")
+    for version in versions(app):
+        if state(version) in CLOSED:
+            continue
+        name = version["attributes"]["versionString"]
+        for language, row in localizations(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations",
+                                           version_texts):
+            texts = dict(version_texts[language])
+            if name == wanted:
+                texts["whatsNew"] = whats_new(LISTINGS[language], wanted)
+            print(f"version {name} {state(version)} {row['attributes']['locale']}: "
+                  f"{', '.join(differing(row, texts)) or 'same'}")
+
+
+def promo(app):
+    texts = listing_texts({"promotionalText": VERSION_FIELDS["promotionalText"]})
+    refused = []
+    for version in versions(app):
+        if state(version) in CLOSED:
+            continue
+        label = f"version {version['attributes']['versionString']} {state(version)}"
+        for language, row in localizations(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations", texts):
+            try:
+                update("appStoreVersionLocalizations", row, texts[language], label)
+            except SystemExit as error:
+                print(f"{label} {row['attributes']['locale']}: {error}")
+                refused.append(label)
+    if refused:
+        raise SystemExit(f"App Store Connect refused {len(refused)} of the changes above")
+
+
 def prepare(app):
     wanted = wanted_version()
     # Read the texts before the first write, so a missing one changes nothing.
-    texts = {language: whats_new(listing, wanted) for language, listing in LISTINGS.items()}
+    app_texts, texts = listing_texts(APP_FIELDS), listing_texts(VERSION_FIELDS)
+    for language, listing in LISTINGS.items():
+        texts[language]["whatsNew"] = whats_new(listing, wanted)
     rows = versions(app)
     previous = next((row for row in rows if row["attributes"]["versionString"] != wanted), None)
     row = next((row for row in rows if row["attributes"]["versionString"] == wanted), None)
@@ -159,12 +257,13 @@ def prepare(app):
     version_id = row["id"]
     print(f"version {wanted} ready to edit")
 
-    for localization in data(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations?limit=20"):
-        locale = localization["attributes"]["locale"]
-        text = texts.get(locale.split("-")[0], texts["en"])
-        call("PATCH", f"/v1/appStoreVersionLocalizations/{localization['id']}",
-             resource("appStoreVersionLocalizations", {"whatsNew": text}, identifier=localization["id"]))
-        print(f"What's New set for {locale}")
+    for language, row in localizations(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", texts):
+        update("appStoreVersionLocalizations", row, texts[language], f"version {wanted}")
+    info = next((row for row in data(f"/v1/apps/{app}/appInfos") or [] if state(row) in EDITABLE), None)
+    if info is None:
+        raise SystemExit("No app info that can change, so the name and subtitle were not set")
+    for language, row in localizations(f"/v1/appInfos/{info['id']}/appInfoLocalizations", app_texts):
+        update("appInfoLocalizations", row, app_texts[language], "app info")
 
     builds = data(f"/v1/builds?filter[app]={app}&filter[preReleaseVersion.version]={wanted}"
                   "&filter[processingState]=VALID&sort=-uploadedDate&limit=1")
@@ -222,7 +321,7 @@ def submit(app):
     print(f"version {wanted} build {build['attributes'].get('version')} submitted for review")
 
 
-STEPS = {"status": status, "feedback": feedback, "prepare": prepare, "submit": submit}
+STEPS = {"status": status, "feedback": feedback, "diff": diff, "prepare": prepare, "promo": promo, "submit": submit}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or ["status"]

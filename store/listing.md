@@ -4,26 +4,26 @@ Copy each field into App Store Connect. Limits are Apple's.
 
 ## Name (30 characters at most)
 
-Phin: Slow Coffee
+Phin: Slow Vietnamese Coffee
 
 The name of the App Store Connect record ("Phin" alone was taken). The name under the icon
 on the home screen stays "Phin". Bundle ID `net.duyet.phin`, SKU `phin-ios`.
 
 ## Subtitle (30 characters at most)
 
-Relax, pour and watch it drip
+A cozy, relaxing barista game
 
 ## Promotional text (170 characters at most)
 
-Fill the phin, pour the water, and watch it drip. Twelve Vietnamese coffees, a relaxed mode with no scores, and a clean view for recording. No ads.
+A quiet game about one cup of coffee. Fill the phin, pour the water, watch it drip. Twelve Vietnamese drinks, a mode with no scores, no ads, and it works offline.
 
 ## Keywords (100 characters at most, no spaces after commas)
 
-vietnam,barista,cafe,relaxing,asmr,satisfying,calm,drip,brew,latte,milk,egg,ice,drink,cook,shop,cute
+asmr,satisfying,calm,pour,drip,brew,maker,making,cafe,shop,simulator,egg,milk,ice,drink,cook,offline
 
 ## Description
 
-Make Vietnamese phin coffee, one slow drop at a time.
+A cozy little game about making Vietnamese phin coffee, one slow drop at a time.
 
 Scoop the coffee. Pour the hot water and let it bloom. Put the lid on, sit back, and watch it drip into the glass. Tap as each drop lands and the drip becomes a tune. Then add condensed milk, ice, salted cream or whipped egg, stir, and serve.
 
