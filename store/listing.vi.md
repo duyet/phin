@@ -50,6 +50,10 @@ MỘT QUÁN NHỎ BÊN ĐƯỜNG
 
 Mỗi ly mất khoảng một phút. Cứ thong thả.
 
+## What's new (version 0.1.5)
+
+VoiceOver giờ cũng đọc khi bạn được huy hiệu vàng, ly của ngày và khi đã đủ cả thực đơn. Pha lại một ly sau khi khách quen đã được phục vụ không còn giả vờ khách vẫn đang gọi.
+
 ## What's new (version 0.1.4)
 
 Khi bạn đã pha đủ mọi món, món tiếp theo sẽ lần lượt đi hết thực đơn. Ly hôm nay giữ nguyên cả ngày. Chuyện của khách quen có ghi tên người kể, và bạn biết vì sao họ còn đợi. Chạm vào ly đang khóa để xem cách mở.
