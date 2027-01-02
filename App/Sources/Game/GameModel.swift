@@ -117,12 +117,12 @@ final class GameModel {
             if self?.stage != nil { self?.haptics.start() }
         }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
-        refreshDay()
         #if DEBUG
         if CommandLine.arguments.contains("-unlockAll") {
             for (index, drink) in DrinkMenu.drinks.enumerated() { progress.record(drink, stars: index % 4 == 3 ? 2 : 3) }
         }
         #endif
+        refreshDay()
     }
 
     // MARK: Settings
@@ -139,6 +139,7 @@ final class GameModel {
         let start = Date(timeIntervalSinceReferenceDate: 0)
         let day = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: .now)).day ?? 0
         if day != today { today = day }
+        progress.keepCup(of: day)
     }
 
     var drink: Drink? { stage?.session.drink }
@@ -289,6 +290,8 @@ final class GameModel {
         let stamped = session.drink.map { progress.stamp(today, for: $0) } ?? false
         let sealed = score?.isSealed ?? false
         let unlocked = progress.record(session.drink, stars: score?.stars, sealed: sealed)
+        // The first cup of all brings the first cup of the day.
+        progress.keepCup(of: today)
         var words = comment(session, score)
         if let regular, score.map({ $0.stars >= 2 }) ?? true, progress.visitor?.regular == regular {
             words = say(progress.welcome(regular))

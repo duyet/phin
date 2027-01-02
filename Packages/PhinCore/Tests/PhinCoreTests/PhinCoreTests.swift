@@ -329,6 +329,41 @@ final class DailyLifeTests: XCTestCase {
         for day in 9000..<9030 { XCTAssertTrue(served(3).isUnlocked(served(3).cupOfTheDay(day)!)) }
     }
 
+    /// On day 9002 the pick would move from the first drink to the third when the third one opens.
+    func testCupOfTheDayStaysWhenADrinkOpens() {
+        var progress = served(1)
+        progress.keepCup(of: 9002)
+        XCTAssertEqual(progress.cupOfTheDay(9002), DrinkMenu.drinks[0])
+        XCTAssertEqual(progress.record(DrinkMenu.drinks[1], stars: 3), DrinkMenu.drinks[2])
+        progress.keepCup(of: 9002)
+        XCTAssertEqual(progress.cupOfTheDay(9002), DrinkMenu.drinks[0])
+
+        var reopened = PlayerProgress(saved: progress.encoded())
+        reopened.keepCup(of: 9002)
+        XCTAssertEqual(reopened.cupOfTheDay(9002), DrinkMenu.drinks[0])
+        XCTAssertTrue(reopened.stamp(9002, for: DrinkMenu.drinks[0]))
+
+        reopened.keepCup(of: 9005)
+        XCTAssertEqual(reopened.cupOfTheDay(9005), DrinkMenu.drinks[2], "A new day picks from every open drink")
+    }
+
+    func testASaveFromEarlierTodayKeepsTheCupItShowed() {
+        var old = PlayerProgress(saved: Data(#"{"stars":{"sua-da":2},"cups":1,"days":[9001]}"#.utf8))
+        old.keepCup(of: 9002)
+        old.record(DrinkMenu.drinks[1], stars: 2)
+        XCTAssertEqual(old.cupOfTheDay(9002), DrinkMenu.drinks[0])
+    }
+
+    func testTheFirstCupBringsACupOfTheDay() {
+        var progress = PlayerProgress()
+        progress.keepCup(of: 9002)
+        XCTAssertNil(progress.cupOfTheDay(9002))
+        progress.record(DrinkMenu.drinks[0], stars: 2)
+        progress.keepCup(of: 9002)
+        progress.record(DrinkMenu.drinks[1], stars: 2)
+        XCTAssertEqual(progress.cupOfTheDay(9002), DrinkMenu.drinks[0])
+    }
+
     func testOldSavesStillOpen() {
         let old = PlayerProgress(saved: Data(#"{"stars":{"sua-da":3},"cups":4}"#.utf8))
         XCTAssertEqual(old.cups, 4)

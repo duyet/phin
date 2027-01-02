@@ -13,6 +13,8 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
     public internal(set) var days: Set<Int>
     /// Ids of the drinks made so far, the one made longest ago first.
     public private(set) var turns: [String]
+    /// The cup of the day, kept so that a drink that opens later does not change it.
+    public internal(set) var dayCup: DayCup?
 
     public init() {
         stars = [:]
@@ -21,6 +23,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         visits = [:]
         days = []
         turns = []
+        dayCup = nil
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -30,6 +33,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         case visits
         case days
         case turns
+        case dayCup
     }
 
     public init(from decoder: Decoder) throws {
@@ -40,6 +44,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         visits = try values.decodeIfPresent([String: Int].self, forKey: .visits) ?? [:]
         days = try values.decodeIfPresent(Set<Int>.self, forKey: .days) ?? []
         turns = try values.decodeIfPresent([String].self, forKey: .turns) ?? []
+        dayCup = try values.decodeIfPresent(DayCup.self, forKey: .dayCup)
     }
 
     public func hasServed(_ drink: Drink) -> Bool {
