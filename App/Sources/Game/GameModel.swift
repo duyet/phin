@@ -87,6 +87,8 @@ final class GameModel {
     #if DEBUG
     /// Plays by itself, so that the screenshot test can catch things in motion.
     @ObservationIgnored private let autoplay = CommandLine.arguments.contains("-autoplay")
+    /// Keeps a cup that is half dripped still until a touch, so a slow simulator cannot miss it in the pictures.
+    @ObservationIgnored private var holdsDrip = CommandLine.arguments.contains("-holdDrip")
     #endif
 
     /// When a jar that is not in the order last went in, on the clock of the stage.
@@ -247,6 +249,10 @@ final class GameModel {
         let start = Meter.now
         defer { Meter.shared.stepped(since: start, scene: "\(stage.scene)") }
         if autoplay { playAlone(stage) }
+        if holdsDrip, stage.session.step == .drip, stage.session.dripped > 0.4 {
+            guard stage.pressedAt == stage.clock else { return }
+            holdsDrip = false
+        }
         #endif
         stage.step(dt)
 
