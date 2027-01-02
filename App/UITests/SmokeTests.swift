@@ -74,7 +74,8 @@ final class SmokeTests: XCTestCase {
 
     /// The screens that the other two do not reach.
     func testOwnDrinkAndSettings() throws {
-        launch(["-freshStart", "-autoplay"])
+        // Also times two ways to fill an engraving, before the game is ready.
+        launch(["-freshStart", "-autoplay", "-compareEngraving"])
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 20))
         pause(1)
@@ -109,7 +110,8 @@ final class SmokeTests: XCTestCase {
         picture("vi-1-settings")
 
         app.terminate()
-        launch(["-unlockAll", "-autoplay"])
+        // Also times the old and the new way to draw a cup, a moment each.
+        launch(["-unlockAll", "-autoplay", "-compareDrawing"])
         XCTAssertTrue(app.buttons["Cài đặt"].exists)
         picture("vi-2-menu")
         app.buttons["next-order"].tap()

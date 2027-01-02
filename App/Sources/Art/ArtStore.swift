@@ -63,26 +63,47 @@ final class ArtStore {
 
         // The menu first, because that is what the player sees first.
         let density = scale * type
+        var menuPrints: [String: Print] = [:]
         if density != menuDensity {
             async let small = Self.engrave(glassEtchings(Self.menuSize), density: density)
             async let large = Self.engrave(glassEtchings(1), density: density)
-            let (menuPrints, bigPrints) = await (small, large)
+            let (smallPrints, bigPrints) = await (small, large)
             guard !Task.isCancelled else { return }
             menuDensity = density
+            menuPrints = smallPrints
             heroPrints = bigPrints
             heroes = [:]
+        }
+
+        // The glasses are painted on the main thread. The other cores engrave the stage meanwhile.
+        let stageDensity = scale * new.unit * new.q
+        async let engraved = Self.engrave(stageEtchings(), density: stageDensity)
+        if !menuPrints.isEmpty {
+            #if DEBUG
+            let started = Meter.now
+            var first: Double?
+            #endif
             var painted: [String: Image] = [:]
             for drink in DrinkMenu.drinks {
                 painted[drink.id] = paint(Self.glassBox, scale: density, size: Self.menuSize, prints: menuPrints) { pen in
                     drawFinishedDrink(pen, drink, Self.menuSize)
                 }
+                #if DEBUG
+                first = first ?? Meter.ms(since: started)
+                #endif
             }
             portraits = painted
+            #if DEBUG
+            Meter.note(String(format: "painted %d drinks in %.1f ms, the first in %.1f ms", painted.count, Meter.ms(since: started), first ?? 0))
+            #endif
         }
         paintedFor = size
         makeHero(for: next)
 
-        let stage = await Self.engrave(stageEtchings(), density: scale * new.unit * new.q)
+        let stage = await engraved
+        #if DEBUG
+        if CommandLine.arguments.contains("-compareEngraving") { await compareEngraving(stageEtchings(), density: stageDensity) }
+        #endif
         guard !Task.isCancelled, paintedFor == size else { return }
         prints = stage
     }
@@ -116,11 +137,18 @@ final class ArtStore {
         let name: String
         let picture: CGImage
         let box: CGRect
+        #if DEBUG
+        let inkTime: Double
+        let fillTime: Double
+        #endif
     }
 
     /// `density` is the number of pixels for each unit of the page.
     private nonisolated static func engrave(_ list: [Etching], density: CGFloat) async -> [String: Print] {
-        await withTaskGroup(of: Plate?.self) { group in
+        #if DEBUG
+        let start = Meter.now
+        #endif
+        return await withTaskGroup(of: Plate?.self) { group in
             for (index, etching) in list.enumerated() {
                 group.addTask(priority: .userInitiated) {
                     // Not worth finishing for a size that is already gone.
@@ -128,17 +156,43 @@ final class ArtStore {
                 }
             }
             var prints: [String: Print] = [:]
+            #if DEBUG
+            var plates: [Plate] = []
+            defer { noteTimes(plates, wall: Meter.ms(since: start)) }
+            #endif
             for await plate in group {
                 guard let plate else { continue }
+                #if DEBUG
+                plates.append(plate)
+                #endif
                 prints[plate.name] = Print(image: Image(decorative: plate.picture, scale: 1), box: plate.box)
             }
             return prints
         }
     }
 
+    #if DEBUG
+    private nonisolated static func noteTimes(_ plates: [Plate], wall: Double) {
+        let pixels = plates.reduce(0) { $0 + $1.picture.width * $1.picture.height }
+        let slow = plates.sorted { $0.inkTime + $0.fillTime > $1.inkTime + $1.fillTime }.prefix(6)
+        let names = slow.map { String(format: "%@ %.1f+%.1f", $0.name, $0.inkTime, $0.fillTime) }.joined(separator: ", ")
+        Meter.note(String(
+            format: "engraving %d pictures, %.1f million pixels, took %.1f ms on %d cores; lines %.1f and filling %.1f ms in all; slowest %@",
+            plates.count, Double(pixels) / 1e6, wall, ProcessInfo.processInfo.activeProcessorCount,
+            plates.reduce(0) { $0 + $1.inkTime }, plates.reduce(0) { $0 + $1.fillTime }, names
+        ))
+    }
+    #endif
+
     private nonisolated static func plate(_ etching: Etching, seed: Int, density: CGFloat) -> Plate? {
+        #if DEBUG
+        let start = Meter.now
+        #endif
         let ink = Ink(seed, etching.s)
         etch(ink, etching.name)
+        #if DEBUG
+        let inkTime = Meter.ms(since: start)
+        #endif
 
         let pixels = etching.s * density
         let width = Int((etching.w * pixels).rounded(.up))
@@ -164,6 +218,10 @@ final class ArtStore {
         }
         guard let picture = context.makeImage() else { return nil }
         let box = CGRect(x: etching.x, y: etching.y, width: CGFloat(width) / pixels, height: CGFloat(height) / pixels)
+        #if DEBUG
+        return Plate(name: etching.name, picture: picture, box: box, inkTime: inkTime, fillTime: Meter.ms(since: start) - inkTime)
+        #else
         return Plate(name: etching.name, picture: picture, box: box)
+        #endif
     }
 }
