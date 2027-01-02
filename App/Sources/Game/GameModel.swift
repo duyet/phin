@@ -15,6 +15,8 @@ final class GameModel {
         /// `nil` when the cup was not scored.
         var stars: Int?
         var comment: String
+        /// Who says the comment, when it is a regular's story.
+        var speaker: String?
         var unlocked: Drink?
         /// This cup earned the last star on the menu.
         var completes: Bool
@@ -293,8 +295,10 @@ final class GameModel {
         // The first cup of all brings the first cup of the day.
         progress.keepCup(of: today)
         var words = comment(session, score)
+        var speaker: String?
         if let regular, score.map({ $0.stars >= 2 }) ?? true, progress.visitor?.regular == regular {
             words = say(progress.welcome(regular))
+            speaker = regular.name
         } else if let score, score.weakest == nil, hadThree, !hadSeal, !sealed {
             words = say("Catch %1 drops in a row in a perfect cup for a gold seal.", "\(BrewSession.aromaGoal)")
         }
@@ -304,6 +308,7 @@ final class GameModel {
         result = Result(
             stars: score?.stars,
             comment: words,
+            speaker: speaker,
             unlocked: unlocked,
             completes: progress.isComplete && !wasComplete,
             sealed: sealed && !hadSeal,

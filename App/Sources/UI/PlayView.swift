@@ -65,6 +65,7 @@ struct PlayView: View {
         guard model.showsResult, let result = model.result else { return }
         var words: [String] = []
         if let stars = result.stars { words.append(say("%1 of 3 stars", "\(stars)")) }
+        if let speaker = result.speaker { words.append(speaker) }
         words.append(result.comment)
         if let unlocked = result.unlocked { words.append(say("New on the menu: %1", unlocked.name)) }
         AccessibilityNotification.Announcement(AttributedString(words.joined(separator: ". "))).post()
@@ -364,6 +365,11 @@ private struct ResultCard: View {
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
             if let stars = result.stars { Stars(count: stars, radius: 19) }
+            if let speaker = result.speaker {
+                Text(speaker)
+                    .typeset(.italic, 17)
+                    .foregroundStyle(Theme.copper)
+            }
             Text(result.comment)
                 .typeset(.regular, 17)
                 .multilineTextAlignment(.center)
