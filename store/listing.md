@@ -52,6 +52,10 @@ SIMPLE AND PRIVATE
 
 An order takes about a minute. Take your time.
 
+## What's new (version 0.1.4)
+
+Once you have made every drink, the next order now goes round the whole menu. The cup of the day stays the same all day. Regulars put their name to their stories and say why they are still waiting. Tap a locked glass to see how to open it. VoiceOver now also reads out a gold seal, the cup of the day and a finished menu.
+
 ## What's new (version 0.1.3)
 
 Smoother scooping and pouring: sounds no longer hold up the picture.

@@ -85,6 +85,12 @@ public struct Visit: Equatable, Sendable {
     public let drink: Drink
 }
 
+/// The drink that one day asks for.
+public struct DayCup: Codable, Equatable, Sendable {
+    let day: Int
+    let drink: String
+}
+
 extension PlayerProgress {
     /// Who is waiting. They come once the player knows two drinks, one after another, and stay until served.
     public var visitor: Visit? {
@@ -109,9 +115,17 @@ extension PlayerProgress {
     /// The cup of the day, from the drinks that are open. `day` counts whole days on the player's calendar.
     public func cupOfTheDay(_ day: Int) -> Drink? {
         guard cups > 0 else { return nil }
+        if let dayCup, dayCup.day == day, let drink = DrinkMenu.drink(id: dayCup.drink) { return drink }
         let open = DrinkMenu.drinks.filter { isUnlocked($0) }
         // Seven shares no factor with twelve, so neighbouring days differ.
         return open[(abs(day) * 7) % open.count]
+    }
+
+    /// Holds on to the cup of this day, whatever opens later. Call it when the day starts and after a cup.
+    /// A save from before 0.1.4 has none, and keeps the cup that it showed last.
+    public mutating func keepCup(of day: Int) {
+        guard dayCup?.day != day, let drink = cupOfTheDay(day) else { return }
+        dayCup = DayCup(day: day, drink: drink.id)
     }
 
     /// Stamps the day if this was its cup. Returns `false` when it was not, or the day is stamped already.

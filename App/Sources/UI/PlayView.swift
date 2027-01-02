@@ -65,8 +65,13 @@ struct PlayView: View {
         guard model.showsResult, let result = model.result else { return }
         var words: [String] = []
         if let stars = result.stars { words.append(say("%1 of 3 stars", "\(stars)")) }
+        if let speaker = result.speaker { words.append(speaker) }
         words.append(result.comment)
+        if let waiting = result.waiting { words.append(waiting) }
+        if result.sealed { words.append(say("A gold seal, for a perfect cup")) }
+        if result.stamped { words.append(say("Cup of the day. Your calendar is stamped.")) }
         if let unlocked = result.unlocked { words.append(say("New on the menu: %1", unlocked.name)) }
+        if result.completes { words.append(say("Every drink, every star. The menu is yours.")) }
         AccessibilityNotification.Announcement(AttributedString(words.joined(separator: ". "))).post()
     }
 
@@ -364,10 +369,21 @@ private struct ResultCard: View {
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
             if let stars = result.stars { Stars(count: stars, radius: 19) }
+            if let speaker = result.speaker {
+                Text(speaker)
+                    .typeset(.italic, 17)
+                    .foregroundStyle(Theme.copper)
+            }
             Text(result.comment)
                 .typeset(.regular, 17)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if let waiting = result.waiting {
+                Text(waiting)
+                    .typeset(.italic, 16)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if result.sealed {
                 HStack(spacing: 8) {
                     GoldSeal(radius: 13)

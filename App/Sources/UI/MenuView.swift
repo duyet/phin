@@ -8,6 +8,8 @@ struct MenuView: View {
     @Environment(\.typeScale) private var typeScale
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var showsSettings = false
+    /// The locked drink that was tapped last. Its glass says how to open it.
+    @State private var lockedTap: String?
 
     /// Words keep to a column in the middle of a wide screen.
     private static let columnWidth: CGFloat = 800
@@ -60,7 +62,7 @@ struct MenuView: View {
 
     /// The next order on a block of colour, with its glass half on the block.
     private func nextOrder(width: CGFloat, column: CGFloat) -> some View {
-        let drink = model.progress.nextDrink
+        let drink = model.nextDrink
         let side = (width - column) / 2
         // The axis of the glass, where the block ends.
         let axis = width - side - 98 * typeScale
@@ -193,9 +195,14 @@ struct MenuView: View {
                     portrait: art.portraits[drink.id],
                     isUnlocked: model.progress.isUnlocked(drink),
                     stars: model.progress.bestStars(for: drink),
-                    isSealed: model.progress.hasSeal(drink)
+                    isSealed: model.progress.hasSeal(drink),
+                    explainsLock: lockedTap == drink.id
                 ) {
-                    if art.isReady { model.start(drink) }
+                    if !model.progress.isUnlocked(drink) {
+                        lockedTap = lockedTap == drink.id ? nil : drink.id
+                    } else if art.isReady {
+                        model.start(drink)
+                    }
                 }
                 .overlay(alignment: .top) { Rule() }
                 .overlay(alignment: .leading) {
@@ -238,15 +245,30 @@ private struct DrinkCell: View {
     let isUnlocked: Bool
     let stars: Int
     let isSealed: Bool
+    let explainsLock: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 5) {
                 glass
+                    .frame(maxWidth: .infinity)
+                    .overlay {
+                        if !isUnlocked, explainsLock {
+                            Text(howToOpen)
+                                .typeset(.italic, 17, leading: 0.1)
+                                .foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.center)
+                                .minimumScaleFactor(0.5)
+                                .padding(.horizontal, 10)
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.25), value: explainsLock)
                 Text(drink.name)
                     .typeset(.bold, 17, leading: 0.1)
                     .foregroundStyle(isUnlocked ? Theme.ink : Theme.soft)
+                    .opacity(isUnlocked ? 1 : Self.faded)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -262,7 +284,6 @@ private struct DrinkCell: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!isUnlocked)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(drink.name), \(say(drink.english))")
@@ -270,8 +291,11 @@ private struct DrinkCell: View {
         .accessibilityAction { if isUnlocked { action() } }
     }
 
+    private static let faded = 0.5
+    private var howToOpen: String { say("Locked. Make the drink before it to open it.") }
+
     private var state: String {
-        guard isUnlocked else { return say("Locked. Make the drink before it to open it.") }
+        guard isUnlocked else { return howToOpen }
         return isSealed ? say("%1 of 3 stars, gold seal", "\(stars)") : say("%1 of 3 stars", "\(stars)")
     }
 
@@ -292,7 +316,9 @@ private struct DrinkCell: View {
                     etchGlass(ink, false)
                     ink.back()
                 }
+                .opacity(explainsLock ? 0.15 : Self.faded)
                 Engraved(width: 40, height: 40, draw: etchLock)
+                    .opacity(explainsLock ? 0 : Self.faded)
             }
         }
         .frame(width: width * typeScale, height: height * typeScale)

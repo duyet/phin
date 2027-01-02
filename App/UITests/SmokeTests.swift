@@ -50,7 +50,7 @@ final class SmokeTests: XCTestCase {
 
     /// Lets the app play by itself and takes pictures while things move.
     func testPictures() throws {
-        launch(["-freshStart", "-unlockAll", "-autoplay"])
+        launch(["-freshStart", "-unlockAll", "-autoplay", "-holdDrip"])
         picture("store-1-menu")
         app.buttons["next-order"].tap()
         XCTAssertTrue(stage.waitForExistence(timeout: 20))
@@ -62,6 +62,7 @@ final class SmokeTests: XCTestCase {
         waitUntil("hurry", seconds: 40)
         pause(2)
         picture("store-4-drip")
+        at(0.5, 0.45).tap()
         XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 90))
         pause(1)
         picture("store-5-served")
@@ -109,7 +110,7 @@ final class SmokeTests: XCTestCase {
         picture("vi-1-settings")
 
         app.terminate()
-        launch(["-unlockAll", "-autoplay"])
+        launch(["-unlockAll", "-autoplay", "-holdDrip"])
         XCTAssertTrue(app.buttons["Cài đặt"].exists)
         picture("vi-2-menu")
         app.buttons["next-order"].tap()
@@ -122,6 +123,7 @@ final class SmokeTests: XCTestCase {
         waitUntil("Chạm khi giọt", seconds: 40)
         pause(2)
         picture("vi-5-drip")
+        at(0.5, 0.45).tap()
         XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 90))
         pause(1)
         picture("vi-6-served")

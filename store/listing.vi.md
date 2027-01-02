@@ -50,6 +50,10 @@ MỘT QUÁN NHỎ BÊN ĐƯỜNG
 
 Mỗi ly mất khoảng một phút. Cứ thong thả.
 
+## What's new (version 0.1.4)
+
+Khi bạn đã pha đủ mọi món, món tiếp theo sẽ lần lượt đi hết thực đơn. Ly hôm nay giữ nguyên cả ngày. Chuyện của khách quen có ghi tên người kể, và bạn biết vì sao họ còn đợi. Chạm vào ly đang khóa để xem cách mở. VoiceOver giờ cũng đọc dấu vàng, ly hôm nay và khi bạn đã đủ cả thực đơn.
+
 ## What's new (version 0.1.3)
 
 Xúc cà phê và rót nước mượt hơn: âm thanh không còn làm hình bị khựng.

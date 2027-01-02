@@ -15,6 +15,10 @@ final class GameModel {
         /// `nil` when the cup was not scored.
         var stars: Int?
         var comment: String
+        /// Who says the comment, when it is a regular's story.
+        var speaker: String?
+        /// Why a regular is still at the door after this cup.
+        var waiting: String?
         var unlocked: Drink?
         /// This cup earned the last star on the menu.
         var completes: Bool
@@ -83,6 +87,8 @@ final class GameModel {
     #if DEBUG
     /// Plays by itself, so that the screenshot test can catch things in motion.
     @ObservationIgnored private let autoplay = CommandLine.arguments.contains("-autoplay")
+    /// Keeps a cup that is half dripped still until a touch, so a slow simulator cannot miss it in the pictures.
+    @ObservationIgnored private var holdsDrip = CommandLine.arguments.contains("-holdDrip")
     #endif
 
     /// When a jar that is not in the order last went in, on the clock of the stage.
@@ -117,12 +123,12 @@ final class GameModel {
             if self?.stage != nil { self?.haptics.start() }
         }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
-        refreshDay()
         #if DEBUG
         if CommandLine.arguments.contains("-unlockAll") {
             for (index, drink) in DrinkMenu.drinks.enumerated() { progress.record(drink, stars: index % 4 == 3 ? 2 : 3) }
         }
         #endif
+        refreshDay()
     }
 
     // MARK: Settings
@@ -139,11 +145,13 @@ final class GameModel {
         let start = Date(timeIntervalSinceReferenceDate: 0)
         let day = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: .now)).day ?? 0
         if day != today { today = day }
+        progress.keepCup(of: day)
     }
 
     var drink: Drink? { stage?.session.drink }
     var isOwnDrink: Bool { stage != nil && drink == nil }
     var isScored: Bool { mode == .cafe && drink != nil }
+    var nextDrink: Drink { progress.nextDrink(scored: mode == .cafe) }
 
     var tray: [Ingredient] {
         DrinkMenu.tray(for: drink, withExtras: isScored)
@@ -168,14 +176,21 @@ final class GameModel {
         clock.start()
     }
 
-    func again() { start(drink, for: regular) }
+    /// A cup that is still owed to the regular at the door stays theirs. Once they are served, it is a plain cup of the drink.
+    func again() {
+        if let regular, let drink, let visit = progress.visitor, visit.regular == regular, visit.drink == drink {
+            start(drink, for: regular)
+        } else {
+            start(drink.flatMap { DrinkMenu.drink(id: $0.id) })
+        }
+    }
 
     /// Every third cup is for a regular, if one is waiting.
     func nextOrder() {
         if progress.cups % 3 == 0, let visit = progress.visitor {
             start(visit.drink, for: visit.regular)
         } else {
-            start(progress.nextDrink)
+            start(nextDrink)
         }
     }
 
@@ -234,6 +249,10 @@ final class GameModel {
         let start = Meter.now
         defer { Meter.shared.stepped(since: start, scene: "\(stage.scene)") }
         if autoplay { playAlone(stage) }
+        if holdsDrip, stage.session.step == .drip, stage.session.dripped > 0.4 {
+            guard stage.pressedAt == stage.clock else { return }
+            holdsDrip = false
+        }
         #endif
         stage.step(dt)
 
@@ -288,9 +307,18 @@ final class GameModel {
         let stamped = session.drink.map { progress.stamp(today, for: $0) } ?? false
         let sealed = score?.isSealed ?? false
         let unlocked = progress.record(session.drink, stars: score?.stars, sealed: sealed)
+        // The first cup of all brings the first cup of the day.
+        progress.keepCup(of: today)
         var words = comment(session, score)
-        if let regular, score.map({ $0.stars >= 2 }) ?? true, progress.visitor?.regular == regular {
-            words = say(progress.welcome(regular))
+        var speaker: String?
+        var waiting: String?
+        if let regular, progress.visitor?.regular == regular {
+            if score.map({ $0.stars >= 2 }) ?? true {
+                words = say(progress.welcome(regular))
+                speaker = regular.name
+            } else {
+                waiting = say("No hurry. %1 will wait for a cup closer to the order.", regular.name)
+            }
         } else if let score, score.weakest == nil, hadThree, !hadSeal, !sealed {
             words = say("Catch %1 drops in a row in a perfect cup for a gold seal.", "\(BrewSession.aromaGoal)")
         }
@@ -300,6 +328,8 @@ final class GameModel {
         result = Result(
             stars: score?.stars,
             comment: words,
+            speaker: speaker,
+            waiting: waiting,
             unlocked: unlocked,
             completes: progress.isComplete && !wasComplete,
             sealed: sealed && !hadSeal,

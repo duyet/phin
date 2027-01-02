@@ -71,6 +71,7 @@ extension Words {
         "Pour right up to the copper line.": "Rót đến đúng vạch màu đồng.",
         "Tasty, but not quite the recipe.": "Ngon, nhưng chưa đúng công thức.",
         "Catch %1 drops in a row in a perfect cup for a gold seal.": "Bắt %1 giọt liên tiếp trong một ly hoàn hảo để được dấu vàng.",
+        "No hurry. %1 will wait for a cup closer to the order.": "Không vội. %1 sẽ đợi một ly đúng ý hơn.",
         "A gold seal, for a perfect cup": "Dấu vàng cho một ly hoàn hảo",
         "Cup of the day. Your calendar is stamped.": "Ly hôm nay. Lịch của bạn đã được đóng dấu.",
         "New on the menu: %1": "Món mới: %1",
