@@ -2,7 +2,7 @@
 // Usage: node site.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { createCanvas, game, Pen, picture, prints, root } from './swift2js.mjs';
+import { createCanvas, game, Pen, prints, root } from './swift2js.mjs';
 
 const out = path.join(root, 'site/img');
 fs.mkdirSync(out, { recursive: true });
@@ -22,7 +22,7 @@ stage.press(-126, 55); stage.release(); run(8);
 run(3, () => stage.drops.length > 0 && stage.drops[0].y > -110);
 const c = createCanvas(W * D, (Math.floor(H * game.barShare) - 4) * D), ctx = c.getContext('2d');
 ctx.scale(D, D);
-picture(images, stage, frame, true)(ctx);
+game.drawStage(new Pen(ctx, images), stage, frame, true);
 save(c, 'drip.webp');
 
 // The twelve drinks.

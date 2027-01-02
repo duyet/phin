@@ -1,11 +1,9 @@
 import Foundation
 import PhinCore
 
-// The whole picture for one moment, on two sheets. The ground is flat colour, squared
-// paper and words: it stands still, so it is drawn only when `Ground` changes. The ink
-// lies over it on a clear sheet of its own, and is drawn on every frame. What `clear` cuts
-// out of the ink shows the ground. The dense engraving is stamped from pictures that
-// ArtStore makes once; only what really moves, such as water and drops, is drawn as lines.
+// The whole picture for one moment. Flat colour lies on the paper first, then one
+// sheet of ink over it. The dense engraving is stamped from pictures that ArtStore
+// makes once; only what really changes, such as water and drops, is drawn each time.
 //
 // Places are the ones of the design, on a page 390 wide and 844 high.
 
@@ -72,149 +70,80 @@ final class StageFrame {
     }
 }
 
-/// Everything that the ground depends on. While two of these are equal the ground looks the same.
-struct Ground: Equatable {
-    var scene: Act
-    var oldScene: Act
-    /// How far the new drawing has been pulled over the old one.
-    var pulled: CGFloat
-    var calm: Bool
-    /// Drops that have landed.
-    var drops: Int
-    /// Heights of the blocks behind the glass. They come to rest in steps too small to see.
-    var toStir: CGFloat
-    var toServed: CGFloat
-}
-
-func groundNow(_ st: Stage) -> Ground {
-    let t: CGFloat = pulledOver(st)
-    let fine: CGFloat = 4096
-    return Ground(
-        scene: st.calm && t < 1 ? st.oldScene : st.scene,
-        oldScene: st.oldScene,
-        pulled: st.calm && t < 1 ? 0 : t,
-        calm: st.calm,
-        drops: dropsDone(st),
-        toStir: (st.toStir * fine).rounded() / fine,
-        toServed: (st.toServed * fine).rounded() / fine
-    )
-}
-
-/// How far the new drawing has replaced the one before it, from 0 to 1.
-func pulledOver(_ st: Stage) -> CGFloat { return clamp(st.sceneTime / 0.45, 0, 1) }
-
-/// The lower sheet. `guides` is false in the clean view.
-func drawGround(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool) {
+/// The picture on the screen. `guides` is false in the clean view.
+func drawStage(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool) {
     p.save()
     p.scale(f.unit, f.unit)
-    let t: CGFloat = pulledOver(st)
+    let t: CGFloat = clamp(st.sceneTime / 0.45, 0, 1)
     if t >= 1 {
-        drawSceneGround(p, st, f, guides, st.scene)
-    } else {
-        drawSceneGround(p, st, f, guides, st.oldScene)
-        if !st.calm {
-            clipPart(p, st, f, t, true)
-            drawSceneGround(p, st, f, guides, st.scene)
-        }
-    }
-    p.restore()
-}
-
-/// The upper sheet. It starts clear.
-func drawInk(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool) {
-    p.save()
-    p.scale(f.unit, f.unit)
-    let t: CGFloat = pulledOver(st)
-    if t >= 1 {
-        drawSceneInk(p, st, f, guides, st.scene)
-    } else if st.calm {
-        // The new drawing fades in with its own ground.
-        drawSceneInk(p, st, f, guides, st.oldScene)
-        p.alpha(t)
-        drawSceneGround(p, st, f, guides, st.scene)
-        p.layer({ (sheet: Pen) -> Void in drawSceneInk(sheet, st, f, guides, st.scene) })
-    } else {
-        p.save()
-        clipPart(p, st, f, t, false)
-        drawSceneInk(p, st, f, guides, st.oldScene)
+        drawScene(p, st, f, guides, st.scene)
         p.restore()
-        clipPart(p, st, f, t, true)
-        drawSceneInk(p, st, f, guides, st.scene)
+        return
     }
+    drawScene(p, st, f, guides, st.oldScene)
+    p.save()
+    if st.calm {
+        p.alpha(t)
+    } else {
+        // The new drawing comes in behind a hard edge, like a sheet pulled across.
+        let e: CGFloat = smooth(0, 1, t)
+        if st.scene == .pour {
+            p.rect(0, f.vh * (1 - e), f.vw, f.vh)
+        } else if st.scene == .drip {
+            p.rect(0, 0, f.vw * e, f.vh)
+        } else {
+            p.rect(f.vw * (1 - e), 0, f.vw, f.vh)
+        }
+        p.clip()
+    }
+    drawScene(p, st, f, guides, st.scene)
+    p.restore()
     p.restore()
 }
 
-/// The new drawing comes in behind a hard edge, like a sheet pulled across. Keeps to its
-/// part of the page, or to what is left of the old one.
-func clipPart(_ p: Pen, _ st: Stage, _ f: StageFrame, _ t: CGFloat, _ fresh: Bool) {
-    let e: CGFloat = smooth(0, 1, t)
-    if st.scene == .pour {
-        p.rect(0, fresh ? f.vh * (1 - e) : 0, f.vw, fresh ? f.vh : f.vh * (1 - e))
-    } else if st.scene == .drip {
-        p.rect(fresh ? 0 : f.vw * e, 0, fresh ? f.vw * e : f.vw, f.vh)
-    } else {
-        p.rect(fresh ? f.vw * (1 - e) : 0, 0, fresh ? f.vw : f.vw * (1 - e), f.vh)
-    }
-    p.clip()
-}
-
-func drawSceneGround(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool, _ scene: Act) {
+func drawScene(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool, _ scene: Act) {
     switch scene {
     case .scoop:
         block(p, 0, 0, f.vw, f.vh, paper)
         grid(p, f, f.cx, f.vh)
         block(p, f.cx, 0, f.vw - f.cx, f.y(560), milk)
-        if guides { drawScale(p, st, f) }
+        p.layer({ (sheet: Pen) -> Void in drawScooping(sheet, st, f) })
+        if guides { drawMeasure(p, st, f) }
     case .pour:
         block(p, 0, 0, f.vw, f.vh, paper)
         grid(p, f, f.vw, f.y(474))
         block(p, 0, f.y(474), f.vw, f.vh, leaf)
-        drawProjection(p, f)
-    case .drip:
-        block(p, 0, 0, f.cx, f.vh, dark)
-        block(p, f.cx, 0, f.vw - f.cx, f.vh, milk)
-        if guides { drawNames(p, st, f) }
-    default:
-        drawGlassGround(p, st, f, scene)
-    }
-}
-
-func drawSceneInk(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool, _ scene: Act) {
-    p.save()
-    switch scene {
-    case .scoop:
-        p.save()
-        drawScooping(p, st, f)
-        p.restore()
-        if guides { drawMeasure(p, st, f) }
-    case .pour:
+        // Each sheet is no larger than its drawing, which keeps a frame cheap.
         p.save()
         p.rect(f.cx - 124 * f.q, f.y(452), 248 * f.q, f.y(612) - f.y(452) + 124 * f.q)
         p.clip()
-        drawFromAbove(p, st, f, guides)
+        p.layer({ (sheet: Pen) -> Void in drawFromAbove(sheet, st, f, guides) })
         p.restore()
         p.save()
         p.rect(f.cx - 195 * f.q, 0, 540 * f.q, f.y(452) + 24 * f.q)
         p.clip()
-        drawPouring(p, st, f)
+        p.layer({ (sheet: Pen) -> Void in drawPouring(sheet, st, f) })
         p.restore()
         if guides { drawLevels(p, st, f) }
         if st.session.step != .drip { drawRestingLid(p, st, f) }
     case .drip:
+        block(p, 0, 0, f.cx, f.vh, dark)
+        block(p, f.cx, 0, f.vw - f.cx, f.vh, milk)
         p.save()
         p.rect(f.cx - 170 * f.q, 0, 170 * f.q, f.vh)
         p.clip()
-        drawCutHalf(p, st, f)
+        p.layer({ (sheet: Pen) -> Void in drawCutHalf(sheet, st, f) })
         p.restore()
         p.save()
         p.rect(f.cx, 0, 170 * f.q, f.vh)
         p.clip()
-        drawWholeHalf(p, st, f)
+        p.layer({ (sheet: Pen) -> Void in drawWholeHalf(sheet, st, f) })
         p.restore()
+        if guides { drawNames(p, st, f) }
     default:
-        drawGlassScene(p, st, f, scene)
+        drawGlassGround(p, st, f, scene)
+        p.layer({ (sheet: Pen) -> Void in drawGlassScene(sheet, st, f, scene) })
     }
-    p.restore()
 }
 
 func block(_ p: Pen, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ shade: Shade) {
@@ -316,35 +245,21 @@ func drawScooping(_ p: Pen, _ st: Stage, _ f: StageFrame) {
     p.fill(dark)
 }
 
-/// Puts the foot of the measure at the origin.
-func placeMeasure(_ p: Pen, _ f: StageFrame) {
+/// A measure beside the drawing: black for what is there, copper for where to stop.
+func drawMeasure(_ p: Pen, _ st: Stage, _ f: StageFrame) {
+    p.save()
     p.translate(f.cx - 167 * f.q, f.y(548) + 12 * f.q)
     p.scale(f.q, f.q)
-}
-
-let measureHeight: CGFloat = 160
-
-/// A measure beside the drawing, with copper for where to stop.
-func drawScale(_ p: Pen, _ st: Stage, _ f: StageFrame) {
-    p.save()
-    placeMeasure(p, f)
-    let h: CGFloat = measureHeight
+    let h: CGFloat = 160
     hair(p, 0, 0, 0, -h, 1.2, 1, dark)
     for i in 0..<11 {
         let y: CGFloat = CGFloat(i) * h / -10
         let long: Bool = i % 5 == 0
         hair(p, 0, y, long ? 11 : 6, y, long ? 1.3 : 0.8, 1, dark)
     }
-    pointer(p, 14, CGFloat(st.session.groundsGoal) * -h, 13)
-    p.restore()
-}
-
-/// Black on the measure for what is there.
-func drawMeasure(_ p: Pen, _ st: Stage, _ f: StageFrame) {
-    p.save()
-    placeMeasure(p, f)
-    let value: CGFloat = CGFloat(st.session.grounds) * measureHeight
+    let value: CGFloat = CGFloat(st.session.grounds) * h
     block(p, -6, -value, 6, value, dark)
+    pointer(p, 14, CGFloat(st.session.groundsGoal) * -h, 13)
     p.restore()
 }
 
@@ -518,9 +433,10 @@ func drawRun(_ p: Pen, _ st: Stage, _ run: [WaterBit], _ surface: CGFloat, _ s: 
     p.stroke(dark, 0.8 / s)
 }
 
-/// Lines of projection join the two views of the phin.
-func drawProjection(_ p: Pen, _ f: StageFrame) {
+/// The same phin from straight above: the bloom, bubble by bubble.
+func drawFromAbove(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool) {
     let s: CGFloat = pourSize
+    // Lines of projection join the two views.
     p.save()
     p.translate(f.cx, f.y(452))
     p.scale(s * f.q, s * f.q)
@@ -537,11 +453,7 @@ func drawProjection(_ p: Pen, _ f: StageFrame) {
     }
     p.stroke(dark, 0.7 / s)
     p.restore()
-}
 
-/// The same phin from straight above: the bloom, bubble by bubble.
-func drawFromAbove(_ p: Pen, _ st: Stage, _ f: StageFrame, _ guides: Bool) {
-    let s: CGFloat = pourSize
     f.place(p, f.y(612), s)
     p.stamp("plan")
     p.save()
@@ -781,7 +693,7 @@ func drawNames(_ p: Pen, _ st: Stage, _ f: StageFrame) {
 
     let full: CGFloat = 76 * s
     let floor: CGFloat = glassFloor * s
-    let done: Int = dropsDone(st)
+    let done: Int = Int((st.session.dripped * 26).rounded())
     hair(p, -83 * s, floor, -83 * s, floor - full, 1, 1, chalk)
     for i in 0..<27 {
         let v: CGFloat = floor - full * CGFloat(i) / 26
@@ -791,8 +703,6 @@ func drawNames(_ p: Pen, _ st: Stage, _ f: StageFrame) {
     }
     p.restore()
 }
-
-func dropsDone(_ st: Stage) -> Int { return Int((st.session.dripped * 26).rounded()) }
 
 func drawName(_ p: Pen, _ word: String, _ y: CGFloat, _ to: CGFloat, _ size: CGFloat) {
     let w: CGFloat = p.text(word, -181, y, size, chalk)

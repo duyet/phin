@@ -183,24 +183,6 @@ export function paintInk(ctx, ink, shade) {
   for (const b of ink.blots) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
 }
 
-/**
- * Draws the two sheets of the screen on `ctx`, like PlayView: the ground is only drawn
- * again when what it depends on has changed. Returns a function that draws one moment.
- */
-export function picture(images, stage, frame, guides) {
-  let ground, last;
-  return (ctx) => {
-    const sheet = () => { const c = createCanvas(ctx.canvas.width, ctx.canvas.height).getContext('2d'); c.setTransform(ctx.getTransform()); return c; };
-    const now = JSON.stringify(game.groundNow(stage));
-    if (now !== last) { ground = sheet(); game.drawGround(new Pen(ground, images), stage, frame, guides); last = now; }
-    const ink = sheet();
-    game.drawInk(new Pen(ink, images), stage, frame, guides);
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(ground.canvas, 0, 0); ctx.drawImage(ink.canvas, 0, 0);
-    ctx.restore();
-  };
-}
-
 /** The same pictures that ArtStore engraves in the app. */
 export function prints(list, density) {
   return Object.fromEntries(list.map((e, i) => {

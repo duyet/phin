@@ -68,10 +68,6 @@ final class GameModel {
     private(set) var stage: Stage?
     private(set) var step: BrewStep = .scoop
     private(set) var hint = ""
-    /// Counts the frames. Only the sheet of ink reads it, so only that is drawn on every frame.
-    private(set) var tick = 0
-    /// What the sheet under the ink looks like. It stays the same for most of a cup.
-    private(set) var ground: Ground?
     private(set) var canAdd = false
     private(set) var added: Set<Ingredient> = []
     private(set) var result: Result?
@@ -87,10 +83,6 @@ final class GameModel {
     #if DEBUG
     /// Plays by itself, so that the screenshot test can catch things in motion.
     @ObservationIgnored private let autoplay = CommandLine.arguments.contains("-autoplay")
-    /// Changes between the new and the old way to draw, a moment each, so that one run times both.
-    @ObservationIgnored private let comparesDrawing = CommandLine.arguments.contains("-compareDrawing")
-    private(set) var drawsAsBefore = false
-    @ObservationIgnored private var cupsCompared = 0
     #endif
 
     /// When a jar that is not in the order last went in, on the clock of the stage.
@@ -122,10 +114,8 @@ final class GameModel {
             if self?.stage != nil { self?.haptics.start() }
         }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
-        clock.onPicture = { [weak self] in self?.refreshPicture() }
         refreshDay()
         #if DEBUG
-        Meter.shared.keepsCups = comparesDrawing
         if CommandLine.arguments.contains("-unlockAll") {
             for (index, drink) in DrinkMenu.drinks.enumerated() { progress.record(drink, stars: index % 4 == 3 ? 2 : 3) }
         }
@@ -159,13 +149,9 @@ final class GameModel {
     /// Starts a cup. Pass `nil` to make a drink of your own.
     func start(_ drink: Drink?, for regular: Regular? = nil) {
         if let drink, !progress.isUnlocked(drink) { return }
-        #if DEBUG
-        let tapped = Meter.now
-        #endif
         let stage = Stage(session: BrewSession(drink: drink))
         stage.calm = reduceMotion
         self.stage = stage
-        ground = groundNow(stage)
         self.regular = regular
         step = .scoop
         added = []
@@ -174,16 +160,8 @@ final class GameModel {
         showsResult = false
         strayAt = -9
         hint = currentHint(stage)
-        #if DEBUG
-        let before = Meter.now
-        sounds.start()
-        let sound = Meter.ms(since: before)
-        haptics.start()
-        Meter.shared.opened(at: tapped, sound: sound, haptics: Meter.ms(since: before) - sound)
-        #else
         sounds.start()
         haptics.start()
-        #endif
         clock.start()
     }
 
@@ -249,38 +227,24 @@ final class GameModel {
         guard let stage else { return }
         #if DEBUG
         let start = Meter.now
-        var soundTime = 0.0, hapticsTime = 0.0
-        defer {
-            Meter.shared.stepped(
-                Meter.ms(since: start), sound: soundTime, haptics: hapticsTime,
-                scene: "\(stage.scene)", way: drawsAsBefore ? "before" : "now"
-            )
-        }
+        defer { Meter.shared.stepped(since: start, scene: "\(stage.scene)") }
         if autoplay { playAlone(stage) }
         #endif
         stage.step(dt)
 
         let cues = stage.cues
         stage.cues.removeAll()
-        #if DEBUG
-        let soundStart = Meter.now
-        #endif
-        for cue in cues { sounds.play(cue, fullness: stage.session.dripped, combo: stage.combo) }
+        for cue in cues {
+            sounds.play(cue, fullness: stage.session.dripped, combo: stage.combo)
+            haptics.play(cue)
+        }
         sounds.setLoops(
             water: stage.flow * stage.wet,
             coffee: stage.scoopFlow,
             cream: stage.pourFlow,
             stirring: min(1, stage.stirSpeed / 6)
         )
-        #if DEBUG
-        soundTime = Meter.ms(since: soundStart)
-        let hapticsStart = Meter.now
-        #endif
-        for cue in cues { haptics.play(cue) }
         haptics.setPouring(max(stage.flow * stage.wet, stage.scoopFlow * 0.7))
-        #if DEBUG
-        hapticsTime = Meter.ms(since: hapticsStart)
-        #endif
 
         // Only touch observed values when they change, so views are not rebuilt every frame.
         if step != stage.session.step {
@@ -296,31 +260,7 @@ final class GameModel {
         }
     }
 
-    private func refreshPicture() {
-        guard let stage else { return }
-        tick &+= 1
-        let now = groundNow(stage)
-        if ground != now { ground = now }
-        #if DEBUG
-        if comparesDrawing { compareDrawing(stage) }
-        #endif
-    }
-
     #if DEBUG
-    /// Makes four cups and tells the test when it is done. The two ways take turns of a second
-    /// and a half, and change places in every other cup, so both meet every part of a cup.
-    private func compareDrawing(_ stage: Stage) {
-        let before = (Int(stage.clock / 1.5) + cupsCompared) % 2 == 1
-        if drawsAsBefore != before { drawsAsBefore = before }
-        guard step == .served, stage.stepTime > 3 else { return }
-        cupsCompared += 1
-        if cupsCompared < 4 { return again() }
-        leave()
-        CFNotificationCenterPostNotification(
-            CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("net.duyet.phin.compared" as CFString), nil, nil, true
-        )
-    }
-
     private func playAlone(_ stage: Stage) {
         switch stage.session.step {
         case .scoop, .bloom, .fill, .stir:

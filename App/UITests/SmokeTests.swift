@@ -127,16 +127,6 @@ final class SmokeTests: XCTestCase {
         picture("vi-6-served")
     }
 
-    /// Times the old and the new way to draw a cup. The app makes four cups by itself and then
-    /// says so. Nothing is asked of it meanwhile, because every question takes time from a frame.
-    /// Delete it together with StageBefore.swift.
-    func testCompareDrawing() throws {
-        let compared = XCTDarwinNotificationExpectation(notificationName: "net.duyet.phin.compared")
-        launch(["-freshStart", "-autoplay", "-compareDrawing"])
-        app.buttons["next-order"].tap()
-        wait(for: [compared], timeout: 300)
-    }
-
     // MARK: Helpers
 
     private var stage: XCUIElement { app.descendants(matching: .any)["stage"].firstMatch }

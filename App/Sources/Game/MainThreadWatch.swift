@@ -139,12 +139,14 @@ final class MainThreadWatch: @unchecked Sendable {
         var left = stacks.map { Array($0.reversed()) }
         let enough = max(1, stacks.count * 3 / 10)
         var path: [String] = []
+        var level = 0
         while true {
-            let level = path.count
             left = left.filter { $0.count > level }
             let names = Dictionary(grouping: left) { "\($0[level].image):\($0[level].symbol.prefix(70))" }
             guard let most = names.max(by: { $0.value.count < $1.value.count }), most.value.count >= enough else { return path }
-            path.append(most.key)
+            // A call that goes round and round is named once.
+            if path.last != most.key { path.append(most.key) }
+            level += 1
             left = most.value
         }
     }
@@ -152,6 +154,10 @@ final class MainThreadWatch: @unchecked Sendable {
     private static func cause(_ stack: [Place]) -> String {
         if stack.prefix(6).contains(where: { $0.symbol.hasPrefix("__CFRunLoopServiceMachPort") }) { return "idle" }
         let images = stack.map(\.image)
+        // UIKit loads its accessibility parts at launch when a test, or VoiceOver, wants them.
+        if stack.contains(where: { $0.symbol.contains("_accessibilityInit") || $0.symbol.contains("_accessibilityBundle") }) {
+            return "accessibility"
+        }
         func inside(_ parts: String...) -> Bool { images.contains { image in parts.contains { image.contains($0) } } }
         if inside("XCT", "Accessibility", "AXRuntime", "axbundle") { return "accessibility" }
         if inside("AVFAudio", "AudioToolbox", "AudioSession", "MediaToolbox") { return "sound" }

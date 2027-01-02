@@ -66,12 +66,9 @@ closures on one line with typed arguments, and no trailing closures. Keep that s
 
 ### See how fast it is
 
-A debug build writes its times to the log, under `net.duyet.phin`, and CI prints them: one
-line for each drawing of a cup (`drawing pour now: ...`), and one for each set of engravings
-(`engraving 35 pictures ...`). `Meter.swift` explains the numbers. Runs differ too much to
-compare, so the launch argument `-compareDrawing` times two ways to draw in one run: with
-`-autoplay` it makes four cups in which they take turns. `MainThreadWatch.swift` looks at the
-main thread and names what held it at launch and in any gap of more than a second.
+A debug build writes to the log, under `net.duyet.phin`, and CI prints it: the steps of the
+launch (`launch: ...`), one line for each part of a cup, and what held the main thread in any gap
+of more than a second (`stall in ...`). See `Meter.swift` and `MainThreadWatch.swift`.
 
 ## Continuous integration
 
