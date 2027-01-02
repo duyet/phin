@@ -10,6 +10,7 @@ Steps, run in the order given:
            from store/listing*.md, attach the newest processed build and keep the review contact
   promo    set only the promotional text, on every version where Apple lets it change (live ones too)
   submit   send that version to App Review
+  release  make the approved version that waits for a release by hand public; cannot be undone
 
 A new version keeps the screenshots of the one before it. The price never changes.
 Auth comes from the environment: ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY (the .p8 text).
@@ -321,7 +322,18 @@ def submit(app):
     print(f"version {wanted} build {build['attributes'].get('version')} submitted for review")
 
 
-STEPS = {"status": status, "feedback": feedback, "diff": diff, "prepare": prepare, "promo": promo, "submit": submit}
+def release(app):
+    """Makes the approved version that waits for a release by hand public. This cannot be undone."""
+    waiting = [row for row in versions(app) if state(row) == "PENDING_DEVELOPER_RELEASE"]
+    if len(waiting) != 1:
+        raise SystemExit(f"{len(waiting)} versions wait for a release by hand; expected 1")
+    call("POST", "/v1/appStoreVersionReleaseRequests", resource(
+        "appStoreVersionReleaseRequests",
+        relationships={"appStoreVersion": {"type": "appStoreVersions", "id": waiting[0]["id"]}}))
+    print(f"version {waiting[0]['attributes']['versionString']} released to the App Store")
+
+
+STEPS = {"status": status, "feedback": feedback, "diff": diff, "prepare": prepare, "promo": promo, "submit": submit, "release": release}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or ["status"]
