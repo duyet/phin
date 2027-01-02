@@ -17,6 +17,8 @@ final class GameModel {
         var comment: String
         /// Who says the comment, when it is a regular's story.
         var speaker: String?
+        /// Why a regular is still at the door after this cup.
+        var waiting: String?
         var unlocked: Drink?
         /// This cup earned the last star on the menu.
         var completes: Bool
@@ -296,9 +298,14 @@ final class GameModel {
         progress.keepCup(of: today)
         var words = comment(session, score)
         var speaker: String?
-        if let regular, score.map({ $0.stars >= 2 }) ?? true, progress.visitor?.regular == regular {
-            words = say(progress.welcome(regular))
-            speaker = regular.name
+        var waiting: String?
+        if let regular, progress.visitor?.regular == regular {
+            if score.map({ $0.stars >= 2 }) ?? true {
+                words = say(progress.welcome(regular))
+                speaker = regular.name
+            } else {
+                waiting = say("No hurry. %1 will wait for a cup closer to the order.", regular.name)
+            }
         } else if let score, score.weakest == nil, hadThree, !hadSeal, !sealed {
             words = say("Catch %1 drops in a row in a perfect cup for a gold seal.", "\(BrewSession.aromaGoal)")
         }
@@ -309,6 +316,7 @@ final class GameModel {
             stars: score?.stars,
             comment: words,
             speaker: speaker,
+            waiting: waiting,
             unlocked: unlocked,
             completes: progress.isComplete && !wasComplete,
             sealed: sealed && !hadSeal,
