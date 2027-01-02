@@ -64,6 +64,14 @@ The preview reads the real Swift files, but it only understands the plain style
 used in `App/Sources/Art` and `Stage.swift`: explicit types, explicit `self`,
 closures on one line with typed arguments, and no trailing closures. Keep that style when you change those files.
 
+### See how fast it is
+
+A debug build writes its times to the log, under `net.duyet.phin`, and CI prints them: one
+line for each drawing of a cup (`drawing pour now: ...`), and one for each set of engravings
+(`engraving 35 pictures ...`). `Meter.swift` explains the numbers. Runs differ too much to
+compare, so two launch arguments time two ways in one run: `-compareDrawing` and
+`-compareEngraving`.
+
 ## Continuous integration
 
 Every push to `main` and every pull request builds the app, tests the rules, plays

@@ -68,6 +68,10 @@ final class GameModel {
     private(set) var stage: Stage?
     private(set) var step: BrewStep = .scoop
     private(set) var hint = ""
+    /// Counts the frames. Only the sheet of ink reads it, so only that is drawn on every frame.
+    private(set) var tick = 0
+    /// What the sheet under the ink looks like. It stays the same for most of a cup.
+    private(set) var ground: Ground?
     private(set) var canAdd = false
     private(set) var added: Set<Ingredient> = []
     private(set) var result: Result?
@@ -83,6 +87,9 @@ final class GameModel {
     #if DEBUG
     /// Plays by itself, so that the screenshot test can catch things in motion.
     @ObservationIgnored private let autoplay = CommandLine.arguments.contains("-autoplay")
+    /// Changes between the new and the old way to draw, a moment each, so that one run times both.
+    @ObservationIgnored private let comparesDrawing = CommandLine.arguments.contains("-compareDrawing")
+    private(set) var drawsAsBefore = false
     #endif
 
     /// When a jar that is not in the order last went in, on the clock of the stage.
@@ -115,6 +122,7 @@ final class GameModel {
         }
         Task { [sounds] in await sounds.load() }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
+        clock.onPicture = { [weak self] in self?.refreshPicture() }
         refreshDay()
         #if DEBUG
         if CommandLine.arguments.contains("-unlockAll") {
@@ -150,9 +158,13 @@ final class GameModel {
     /// Starts a cup. Pass `nil` to make a drink of your own.
     func start(_ drink: Drink?, for regular: Regular? = nil) {
         if let drink, !progress.isUnlocked(drink) { return }
+        #if DEBUG
+        let tapped = Meter.now
+        #endif
         let stage = Stage(session: BrewSession(drink: drink))
         stage.calm = reduceMotion
         self.stage = stage
+        ground = groundNow(stage)
         self.regular = regular
         step = .scoop
         added = []
@@ -161,8 +173,16 @@ final class GameModel {
         showsResult = false
         strayAt = -9
         hint = currentHint(stage)
+        #if DEBUG
+        let before = Meter.now
+        sounds.start()
+        let sound = Meter.ms(since: before)
+        haptics.start()
+        Meter.shared.opened(at: tapped, sound: sound, haptics: Meter.ms(since: before) - sound)
+        #else
         sounds.start()
         haptics.start()
+        #endif
         clock.start()
     }
 
@@ -179,6 +199,9 @@ final class GameModel {
 
     func leave() {
         clock.stop()
+        #if DEBUG
+        Meter.shared.closed()
+        #endif
         sounds.stop()
         haptics.stop()
         stage = nil
@@ -224,6 +247,8 @@ final class GameModel {
     private func advance(_ dt: CGFloat) {
         guard let stage else { return }
         #if DEBUG
+        let start = Meter.now
+        defer { Meter.shared.stepped(Meter.ms(since: start), scene: "\(stage.scene)", way: drawsAsBefore ? "before" : "now") }
         if autoplay { playAlone(stage) }
         #endif
         stage.step(dt)
@@ -254,6 +279,17 @@ final class GameModel {
             showsResult = true
             sounds.playResult(stars: result?.stars ?? 0, unlocked: result?.unlocked != nil || result?.completes == true || result?.sealed == true)
         }
+    }
+
+    private func refreshPicture() {
+        guard let stage else { return }
+        tick &+= 1
+        let now = groundNow(stage)
+        if ground != now { ground = now }
+        #if DEBUG
+        let before = comparesDrawing && Int(stage.clock / 1.5) % 2 == 1
+        if drawsAsBefore != before { drawsAsBefore = before }
+        #endif
     }
 
     #if DEBUG

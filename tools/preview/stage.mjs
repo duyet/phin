@@ -2,7 +2,7 @@
 // Usage: node stage.mjs [drink id] [width] [height]
 import fs from 'node:fs';
 import path from 'node:path';
-import { createCanvas, game, Pen, prints } from './swift2js.mjs';
+import { createCanvas, game, picture, prints } from './swift2js.mjs';
 
 const [id = 'sua-da', w = '390', h = '844'] = process.argv.slice(2);
 const [W, H] = [Number(w), Number(h)], SCALE = 2;
@@ -13,12 +13,13 @@ const drink = game.DrinkMenu.drinks.find((d) => d.id === id) ?? null;
 const frame = new game.StageFrame(W, H, H > 800 ? 34 : 0, 116 * Math.min(1.35, Math.max(1, Math.min(W / 390, H / 844))));
 const images = prints(game.stageEtchings(), SCALE * frame.unit * frame.q);
 const stage = new game.Stage(new game.BrewSession(drink));
+const draw = picture(images, stage, frame, true);
 let seconds = 0, shots = 0;
 
 function shot(name) {
   const c = createCanvas(W * SCALE, H * SCALE), ctx = c.getContext('2d');
   ctx.scale(SCALE, SCALE);
-  game.drawStage(new Pen(ctx, images), stage, frame, true);
+  draw(ctx);
   // The dark bar with the hint is SwiftUI in the app.
   if (stage.session.step !== game.BrewStep.served) { ctx.fillStyle = '#231712'; ctx.fillRect(0, H * game.barShare, W, H); }
   fs.writeFileSync(path.join(out, `${id}-${W}-${String(++shots).padStart(2, '0')}-${name}.png`), c.toBuffer('image/png'));

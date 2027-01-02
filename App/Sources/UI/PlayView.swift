@@ -218,26 +218,97 @@ private struct StageView: View {
     }
 }
 
+/// The ground, and the ink on a clear sheet over it. Only the ink is drawn on every frame.
 private struct StagePicture: View {
     @Environment(GameModel.self) private var model
     @Environment(ArtStore.self) private var art
 
     var body: some View {
-        let stage = model.stage
-        let frame = art.frame
+        if let stage = model.stage, let frame = art.frame {
+            #if DEBUG
+            if model.drawsAsBefore {
+                PictureBefore(stage: stage, frame: frame, guides: !model.isClean)
+            } else {
+                sheets(stage, frame)
+            }
+            #else
+            sheets(stage, frame)
+            #endif
+        }
+    }
+
+    private func sheets(_ stage: Stage, _ frame: StageFrame) -> some View {
+        ZStack {
+            GroundSheet(stage: stage, frame: frame, guides: !model.isClean)
+            InkSheet(stage: stage, frame: frame, guides: !model.isClean)
+        }
+    }
+}
+
+private struct GroundSheet: View {
+    @Environment(GameModel.self) private var model
+    let stage: Stage
+    let frame: StageFrame
+    let guides: Bool
+
+    var body: some View {
+        // Capturing what it depends on draws the sheet again when that changes, and only then.
+        let ground = model.ground
+        Canvas(opaque: true) { context, _ in
+            _ = ground
+            #if DEBUG
+            let start = Meter.now
+            defer { Meter.shared.drewGround(since: start) }
+            #endif
+            drawGround(Pen(context), stage, frame, guides)
+        }
+    }
+}
+
+private struct InkSheet: View {
+    @Environment(GameModel.self) private var model
+    @Environment(ArtStore.self) private var art
+    let stage: Stage
+    let frame: StageFrame
+    let guides: Bool
+
+    var body: some View {
         let prints = art.prints
-        let guides = !model.isClean
+        // Capturing the count draws the sheet again on every frame.
+        let tick = model.tick
+        Canvas { context, _ in
+            _ = tick
+            #if DEBUG
+            let start = Meter.now
+            defer { Meter.shared.drewInk(since: start) }
+            #endif
+            drawInk(Pen(context, prints: prints), stage, frame, guides)
+        }
+    }
+}
+
+#if DEBUG
+/// One sheet for everything, on a clock of its own. Only for -compareDrawing.
+private struct PictureBefore: View {
+    @Environment(ArtStore.self) private var art
+    let stage: Stage
+    let frame: StageFrame
+    let guides: Bool
+
+    var body: some View {
+        let prints = art.prints
         TimelineView(.animation(minimumInterval: 1 / 60)) { timeline in
-            // Capturing the date redraws the canvas on every frame.
             let date = timeline.date
             Canvas(opaque: true) { context, _ in
                 _ = date
-                guard let stage, let frame else { return }
-                drawStage(Pen(context, prints: prints), stage, frame, guides)
+                let start = Meter.now
+                defer { Meter.shared.drewInk(since: start) }
+                drawStageBefore(Pen(context, prints: prints), stage, frame, guides)
             }
         }
     }
 }
+#endif
 
 /// What the customer asked for.
 private struct OrderSlip: View {

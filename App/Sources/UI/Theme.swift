@@ -106,6 +106,10 @@ struct Engraved: View {
 
     var body: some View {
         Canvas { context, area in
+            #if DEBUG
+            let start = Meter.now
+            defer { Meter.shared.drewIcon(since: start) }
+            #endif
             let ink = Ink(11, size)
             draw(ink)
             context.translateBy(x: area.width / 2, y: area.height / 2)
