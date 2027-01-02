@@ -7,6 +7,7 @@ prepares are read; none is requested here.
 """
 import base64
 import csv
+import datetime
 import gzip
 import io
 import json
@@ -14,6 +15,7 @@ import os
 import urllib.error
 import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes, serialization
@@ -41,16 +43,33 @@ def first_downloads(request):
         lines.append(f"  {name}: " + json.dumps([[*key, n] for key, n in sorted(days.items(), key=str)]))
 
 
-def sales_access():
-    """Asks for a sales report without a vendor number, to see what App Store Connect says is missing."""
+def sales(frequency, date):
+    """Rows of one sales report, or why there is none."""
     request = urllib.request.Request(
-        API + "/v1/salesReports?filter[frequency]=DAILY&filter[reportSubType]=SUMMARY&filter[reportType]=SALES"
-        "&filter[vendorNumber]=0", headers={"Authorization": "Bearer " + token(), "Accept": "application/a-gzip"})
+        f"{API}/v1/salesReports?filter[frequency]={frequency}&filter[reportSubType]=SUMMARY&filter[reportType]=SALES"
+        f"&filter[vendorNumber]={os.environ['ASC_VENDOR_NUMBER']}&filter[reportDate]={date}",
+        headers={"Authorization": "Bearer " + token(), "Accept": "application/a-gzip"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            return str(response.status)
+            return list(csv.DictReader(io.StringIO(gzip.decompress(response.read()).decode()), delimiter="\t")), ""
     except urllib.error.HTTPError as error:
-        return f"{error.code} {error.read().decode()[:600]}"
+        text = error.read().decode()
+        if error.code != 404:
+            raise SystemExit(f"sales report {frequency} {date}: {error.code}")
+        return [], json.loads(text)["errors"][0]["detail"]
+
+
+def sales_lines():
+    """Units of each app, product type and day. Types 1, 1F, 1T and F1 are first-time downloads."""
+    today = datetime.date.today()
+    asked = [("DAILY", str(today - datetime.timedelta(days=n))) for n in range(1, 365)]
+    asked += [("YEARLY", str(today.year - n)) for n in range(1, 6)]
+    with ThreadPoolExecutor(6) as pool:
+        for (frequency, date), (rows, why) in zip(asked, pool.map(lambda one: sales(*one), asked)):
+            units = Counter()
+            for row in rows:
+                units[row["Title"], row["Apple Identifier"], row["Product Type Identifier"]] += int(float(row["Units"]))
+            yield json.dumps([frequency, date, why, [[*key, n] for key, n in sorted(units.items())]])
 
 
 for app in data("/v1/apps?limit=200") or []:
@@ -59,7 +78,7 @@ for app in data("/v1/apps?limit=200") or []:
     for request in data(f"/v1/apps/{app['id']}/analyticsReportRequests") or []:
         lines.append(f"  reports: {request['attributes']}")
         first_downloads(request["id"])
-lines.append("sales reports: " + sales_access())
+lines.extend(sales_lines())
 
 secret = Fernet.generate_key()
 key = serialization.load_der_public_key(base64.b64decode(os.environ["REPORT_KEY"]))
