@@ -52,6 +52,10 @@ SIMPLE AND PRIVATE
 
 An order takes about a minute. Take your time.
 
+## What's new (version 0.1.4)
+
+Once you have made every drink, the next order now goes round the whole menu. Before, it could keep asking for the same coffee.
+
 ## What's new (version 0.1.3)
 
 Smoother scooping and pouring: sounds no longer hold up the picture.

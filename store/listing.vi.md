@@ -50,6 +50,10 @@ MỘT QUÁN NHỎ BÊN ĐƯỜNG
 
 Mỗi ly mất khoảng một phút. Cứ thong thả.
 
+## What's new (version 0.1.4)
+
+Khi bạn đã pha đủ mọi món, món tiếp theo giờ sẽ lần lượt đi hết thực đơn. Trước đây, quán có thể gọi mãi một ly cà phê.
+
 ## What's new (version 0.1.3)
 
 Xúc cà phê và rót nước mượt hơn: âm thanh không còn làm hình bị khựng.
