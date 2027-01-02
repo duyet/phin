@@ -52,7 +52,7 @@ Mỗi ly mất khoảng một phút. Cứ thong thả.
 
 ## What's new (version 0.1.4)
 
-Khi bạn đã pha đủ mọi món, món tiếp theo giờ sẽ lần lượt đi hết thực đơn. Trước đây, quán có thể gọi mãi một ly cà phê.
+Khi bạn đã pha đủ mọi món, món tiếp theo sẽ lần lượt đi hết thực đơn. Ly hôm nay giữ nguyên cả ngày. Chuyện của khách quen có ghi tên người kể, và bạn biết vì sao họ còn đợi. Chạm vào ly đang khóa để xem cách mở.
 
 ## What's new (version 0.1.3)
 
