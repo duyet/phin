@@ -120,7 +120,6 @@ final class GameModel {
             // The haptic engine stops with the sound. It is only needed while a cup is made.
             if self?.stage != nil { self?.haptics.start() }
         }
-        Task { [sounds] in await sounds.load() }
         clock.onFrame = { [weak self] dt in self?.advance(dt) }
         clock.onPicture = { [weak self] in self?.refreshPicture() }
         refreshDay()
@@ -230,7 +229,7 @@ final class GameModel {
     func pause() {
         clock.stop()
         stage?.release()
-        sounds.stop()
+        sounds.stop(ringingOut: false)
         sounds.stopMusic()
         haptics.stop()
     }

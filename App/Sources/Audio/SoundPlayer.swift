@@ -1,13 +1,14 @@
 import AVFoundation
 
-/// Plays the small sound files made by tools/make_sounds.py.
+/// Plays the small sound files made by tools/make_sounds.py. It decides what should be
+/// heard. `Speaker` makes it heard on a queue of its own, so a frame never waits for sound.
 @MainActor
 final class SoundPlayer {
     var isOn = true {
         didSet { if !isOn { halt() } else if isWanted { start() } }
     }
     var musicOn = true {
-        didSet { if !musicOn { music?.pause() } else if musicWanted { startMusic() } }
+        didSet { if !musicOn { speaker.pauseMusic() } else if musicWanted { startMusic() } }
     }
 
     /// Called when a call or an alarm is over, for whatever else it stopped.
@@ -16,25 +17,9 @@ final class SoundPlayer {
     private var isWanted = false
     private var isRunning = false
     private var musicWanted = false
-    private var shots: [String: [AVAudioPlayer]] = [:]
-    private var turn: [String: Int] = [:]
-    private var loops: [String: AVAudioPlayer] = [:]
-    private var music: AVAudioPlayer?
-
-    private nonisolated static let shotNames = [
-        "drop1", "drop2", "drop3", "drop4", "drop5", "drop6",
-        "bubble1", "bubble2", "bubble3", "metal", "metal-soft", "reached", "ice", "plop", "grain", "served",
-        "note1", "note2", "note3", "note4", "note5", "note6",
-        "star1", "star2", "star3", "unlock", "tap",
-    ]
-    private nonisolated static let loopNames = ["street", "water", "coffee", "cream", "stir"]
-
-    /// The players, made away from the main thread and then handed over.
-    private struct Kit: @unchecked Sendable {
-        var shots: [String: [AVAudioPlayer]] = [:]
-        var loops: [String: AVAudioPlayer] = [:]
-        var music: AVAudioPlayer?
-    }
+    private let speaker = Speaker()
+    /// How loud each loop is now.
+    private var levels: [String: Float] = [:]
 
     /// A call, an alarm or other music can come while the game stays on the screen,
     /// so waiting for the app to become active again is not enough.
@@ -50,11 +35,12 @@ final class SoundPlayer {
             let began = type == AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue
             MainActor.assumeIsolated { self?.otherAudio(began: began) }
         }
+        speaker.load()
     }
 
-    /// The system stopped the players. Start again what was wanted.
+    /// The system stopped the sound. Start again what was wanted.
     private func recover() {
-        try? AVAudioSession.sharedInstance().setActive(true)
+        speaker.activate()
         if isWanted {
             isRunning = false
             start()
@@ -66,52 +52,40 @@ final class SoundPlayer {
     /// The player's own music started or stopped.
     private func otherAudio(began: Bool) {
         if began {
-            music?.pause()
+            speaker.pauseMusic()
         } else if musicWanted {
             startMusic()
         }
     }
 
-    /// Opening the files takes long enough to drop frames, so it happens once, in the
-    /// background, while the menu is on the screen.
-    func load() async {
-        let kit = await Task.detached(priority: .userInitiated) { Self.makeKit() }.value
-        shots = kit.shots
-        loops = kit.loops
-        music = kit.music
-        if isWanted { start() }
-        if musicWanted { startMusic() }
-    }
-
     func start() {
         isWanted = true
-        guard isOn, !isRunning, !loops.isEmpty else { return }
-        loops["street"]?.volume = 0.35
-        loops["street"]?.play()
+        guard isOn, !isRunning else { return }
         isRunning = true
+        speaker.wake()
+        set("street", to: 0.35)
     }
 
-    func stop() {
+    /// The last sounds may ring out, unless the app is about to sleep.
+    func stop(ringingOut: Bool = true) {
         isWanted = false
-        halt()
+        halt(after: ringingOut ? 3 : 0.2)
     }
 
-    private func halt() {
-        for player in loops.values { player.pause() }
+    private func halt(after delay: TimeInterval = 3) {
         isRunning = false
+        for name in levels.keys { set(name, to: 0) }
+        speaker.rest(after: delay)
     }
 
     func startMusic() {
         musicWanted = true
-        // The player's own music comes first.
-        guard musicOn, let music, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint else { return }
-        music.volume = 0.4
-        music.play()
+        if musicOn { speaker.playMusic() }
     }
 
     func stopMusic() {
         musicWanted = false
-        music?.pause()
+        speaker.pauseMusic()
     }
 
     /// The tune that caught drops play, one note at a time.
@@ -146,68 +120,171 @@ final class SoundPlayer {
 
     func setLoops(water: CGFloat, coffee: CGFloat, cream: CGFloat, stirring: CGFloat) {
         guard isRunning else { return }
-        set("water", water * 0.75)
-        set("coffee", coffee * 0.5)
-        set("cream", cream * 0.45)
-        set("stir", stirring * 0.5)
-        // A phone call or alarm can stop the street; pick it up again.
-        if let street = loops["street"], !street.isPlaying { street.play() }
+        glide("water", to: water * 0.75)
+        glide("coffee", to: coffee * 0.5)
+        glide("cream", to: cream * 0.45)
+        glide("stir", to: stirring * 0.5)
     }
 
-    private func set(_ name: String, _ volume: CGFloat) {
-        guard let player = loops[name] else { return }
-        let goal = Float(volume)
-        // Glide, so that starting and stopping never clicks.
-        let glide = player.volume + (goal - player.volume) * 0.3
-        let next = glide < 0.002 ? 0 : glide
-        if player.volume != next { player.volume = next }
-        // A loop that cannot be heard rests.
-        if next > 0, !player.isPlaying { player.play() }
-        if next == 0, player.isPlaying { player.pause() }
+    /// Glides, so that starting and stopping never clicks.
+    private func glide(_ name: String, to goal: CGFloat) {
+        let now = levels[name] ?? 0
+        let next = now + (Float(goal) - now) * 0.3
+        set(name, to: next < 0.002 ? 0 : next)
+    }
+
+    private func set(_ name: String, to level: Float) {
+        guard levels[name] != level else { return }
+        levels[name] = level
+        speaker.setLoop(name, level)
     }
 
     private func play(_ name: String, volume: Float, after delay: TimeInterval = 0) {
-        guard isRunning, let players = shots[name], !players.isEmpty else { return }
-        let index = (turn[name] ?? 0) % players.count
-        turn[name] = index + 1
-        let player = players[index]
-        player.volume = volume
-        player.currentTime = 0
-        if delay > 0 {
-            player.play(atTime: player.deviceCurrentTime + delay)
-        } else {
-            player.play()
+        guard isRunning else { return }
+        speaker.play(name, volume, after: delay)
+    }
+}
+
+/// One audio engine that runs for as long as a cup is made. The sounds lie ready in memory,
+/// so playing one hands a buffer to a voice that is already running. Everything happens
+/// in order on one queue.
+private final class Speaker: @unchecked Sendable {
+    private static let shotNames = [
+        "drop1", "drop2", "drop3", "drop4", "drop5", "drop6",
+        "bubble1", "bubble2", "bubble3", "metal", "metal-soft", "reached", "ice", "plop", "grain", "served",
+        "note1", "note2", "note3", "note4", "note5", "note6",
+        "star1", "star2", "star3", "unlock", "tap",
+    ]
+    private static let loopNames = ["street", "water", "coffee", "cream", "stir"]
+
+    private let queue = DispatchQueue(label: "net.duyet.phin.sound", qos: .userInitiated)
+    private let engine = AVAudioEngine()
+    private var buffers: [String: AVAudioPCMBuffer] = [:]
+    /// Voices take turns, so sounds can overlap. The longest sound is over before they come round.
+    private var voices: [AVAudioPlayerNode] = []
+    private var turn = 0
+    private var loops: [String: AVAudioPlayerNode] = [:]
+    private var levels: [String: Float] = [:]
+    private var music: AVAudioPlayer?
+    private var isWanted = false
+
+    init() {
+        // Headphones came or went: the engine has stopped and takes up the new output.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async { if self.isWanted { self.startEngine() } }
         }
     }
 
-    private nonisolated static func makeKit() -> Kit {
-        // Ambient: obeys the silent switch and mixes with the player's own music.
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.ambient)
-        try? session.setActive(true)
-        var kit = Kit()
-        for name in shotNames {
-            // Two of each, so a sound can overlap itself.
-            kit.shots[name] = (0..<2).compactMap { _ in player(name) }
+    func load() {
+        queue.async { [self] in
+            // Ambient: obeys the silent switch and mixes with the player's own music.
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.ambient)
+            try? session.setActive(true)
+            if let url = Self.url("music") {
+                music = try? AVAudioPlayer(contentsOf: url)
+                music?.numberOfLoops = -1
+                music?.volume = 0.4
+                music?.prepareToPlay()
+            }
+            for name in Self.shotNames + Self.loopNames { buffers[name] = Self.read(name) }
+            build()
+            if !voices.isEmpty { engine.prepare() }
         }
-        for name in loopNames {
-            let loop = player(name)
-            loop?.numberOfLoops = -1
-            loop?.volume = 0
-            kit.loops[name] = loop
-        }
-        kit.music = player("music")
-        kit.music?.numberOfLoops = -1
-        return kit
     }
 
-    private nonisolated static func player(_ name: String) -> AVAudioPlayer? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "wav") else {
-            assertionFailure("Missing sound \(name).wav")
-            return nil
+    func activate() {
+        queue.async { try? AVAudioSession.sharedInstance().setActive(true) }
+    }
+
+    func wake() {
+        queue.async { [self] in
+            isWanted = true
+            startEngine()
         }
-        let player = try? AVAudioPlayer(contentsOf: url)
-        player?.prepareToPlay()
-        return player
+    }
+
+    func rest(after delay: TimeInterval) {
+        queue.async { [self] in isWanted = false }
+        queue.asyncAfter(deadline: .now() + delay) { [self] in
+            if !isWanted, engine.isRunning { engine.pause() }
+        }
+    }
+
+    func play(_ name: String, _ volume: Float, after delay: TimeInterval) {
+        let work = DispatchWorkItem { [self] in
+            guard engine.isRunning, let buffer = buffers[name], !voices.isEmpty else { return }
+            let voice = voices[turn % voices.count]
+            turn += 1
+            voice.volume = volume
+            voice.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        }
+        if delay > 0 { queue.asyncAfter(deadline: .now() + delay, execute: work) } else { queue.async(execute: work) }
+    }
+
+    func setLoop(_ name: String, _ level: Float) {
+        queue.async { [self] in
+            levels[name] = level
+            loops[name]?.volume = level
+        }
+    }
+
+    func playMusic() {
+        queue.async { [self] in
+            // The player's own music comes first.
+            if !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint { music?.play() }
+        }
+    }
+
+    func pauseMusic() {
+        queue.async { [self] in music?.pause() }
+    }
+
+    // MARK: On the queue
+
+    private func startEngine() {
+        guard !engine.isRunning else { return }
+        build()
+        guard !voices.isEmpty, (try? engine.start()) != nil else { return }
+        for voice in voices {
+            voice.stop()
+            voice.play()
+        }
+        for (name, loop) in loops {
+            guard let buffer = buffers[name] else { continue }
+            loop.stop()
+            loop.volume = levels[name] ?? 0
+            loop.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
+            loop.play()
+        }
+    }
+
+    private func build() {
+        guard voices.isEmpty else { return }
+        // Without a working output the engine cannot be put together.
+        guard engine.outputNode.outputFormat(forBus: 0).sampleRate > 0, let format = buffers["tap"]?.format else { return }
+        func voice() -> AVAudioPlayerNode {
+            let node = AVAudioPlayerNode()
+            engine.attach(node)
+            engine.connect(node, to: engine.mainMixerNode, format: format)
+            return node
+        }
+        voices = (0..<16).map { _ in voice() }
+        for name in Self.loopNames { loops[name] = voice() }
+    }
+
+    private static func url(_ name: String) -> URL? {
+        let url = Bundle.main.url(forResource: name, withExtension: "wav")
+        assert(url != nil, "Missing sound \(name).wav")
+        return url
+    }
+
+    /// All files have one format, so one voice can play any of them.
+    private static func read(_ name: String) -> AVAudioPCMBuffer? {
+        guard let url = url(name), let file = try? AVAudioFile(forReading: url),
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buffer)) != nil else { return nil }
+        return buffer
     }
 }
