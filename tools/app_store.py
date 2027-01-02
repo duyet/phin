@@ -3,6 +3,8 @@
 
 Steps, run in the order given:
   status   read only: versions, their builds and review submissions
+  feedback read only: how much feedback testers sent, from which build and device. What they wrote
+           stays in App Store Connect, because the log of this public repository is public
   prepare  create the version in project.yml (or rename the open one), set "What's New"
            from store/listing*.md, attach the newest processed build and keep the review contact
   submit   send that version to App Review
@@ -117,6 +119,21 @@ def status(app):
         print(f"review submission: {attributes.get('state')}, submitted {attributes.get('submittedDate')}")
 
 
+def feedback(app):
+    for kind in ("betaFeedbackScreenshotSubmissions", "betaFeedbackCrashSubmissions"):
+        answer = call("GET", f"/v1/apps/{app}/{kind}?include=build&sort=-createdDate&limit=200")
+        builds = {item["id"]: item["attributes"].get("version") for item in answer.get("included", [])
+                  if item["type"] == "builds"}
+        rows = answer.get("data") or []
+        print(f"{kind}: {len(rows)}{' or more' if (answer.get('links') or {}).get('next') else ''}")
+        for row in rows:
+            attributes = row["attributes"]
+            build = ((row.get("relationships") or {}).get("build") or {}).get("data") or {}
+            print(f"  {attributes.get('createdDate')}: build {builds.get(build.get('id'))}, "
+                  f"{attributes.get('deviceModel')}, iOS {attributes.get('osVersion')}, "
+                  f"comment {'yes' if attributes.get('comment') else 'no'}")
+
+
 def prepare(app):
     wanted = wanted_version()
     # Read the texts before the first write, so a missing one changes nothing.
@@ -205,7 +222,7 @@ def submit(app):
     print(f"version {wanted} build {build['attributes'].get('version')} submitted for review")
 
 
-STEPS = {"status": status, "prepare": prepare, "submit": submit}
+STEPS = {"status": status, "feedback": feedback, "prepare": prepare, "submit": submit}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or ["status"]
