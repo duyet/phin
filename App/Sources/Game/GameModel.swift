@@ -174,7 +174,14 @@ final class GameModel {
         clock.start()
     }
 
-    func again() { start(drink, for: regular) }
+    /// A cup that is still owed to the regular at the door stays theirs. Once they are served, it is a plain cup of the drink.
+    func again() {
+        if let regular, let drink, let visit = progress.visitor, visit.regular == regular, visit.drink == drink {
+            start(drink, for: regular)
+        } else {
+            start(drink.flatMap { DrinkMenu.drink(id: $0.id) })
+        }
+    }
 
     /// Every third cup is for a regular, if one is waiting.
     func nextOrder() {
