@@ -6,9 +6,17 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: "tools/app_store.py steps: status, prepare, submit"
+        description: "tools/app_store.py steps: status, feedback, prepare, submit"
         required: true
         default: "status"
+      report_key:
+        description: "Instead of the steps, run the report below and encrypt it for this public key"
+        default: ""
+      report:
+        description: "Report on every app of the account"
+        type: choice
+        options: [downloads, listings]
+        default: downloads
 
 permissions:
   contents: read
@@ -33,9 +41,13 @@ jobs:
       - name: Run the steps
         env:
           STEPS: ${{ inputs.steps }}
+          REPORT_KEY: ${{ inputs.report_key }}
+          REPORT: ${{ inputs.report }}
+          ASC_VENDOR_NUMBER: ${{ secrets.ASC_VENDOR_NUMBER }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
+          if [ -n "$REPORT_KEY" ]; then exec python3 "tools/$REPORT.py"; fi
           read -r -a steps <<< "$STEPS"
           python3 tools/app_store.py "${steps[@]}"
