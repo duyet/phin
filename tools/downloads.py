@@ -77,7 +77,10 @@ def seal(text):
     secret = Fernet.generate_key()
     key = serialization.load_der_public_key(base64.b64decode(os.environ["REPORT_KEY"]))
     wrapped = key.encrypt(secret, padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None))
-    print("REPORT " + base64.b64encode(wrapped).decode() + " " + Fernet(secret).encrypt(text.encode()).decode())
+    sealed = base64.b64encode(wrapped).decode() + " " + Fernet(secret).encrypt(gzip.compress(text.encode())).decode()
+    # A very long line does not survive in the log of a run.
+    for start in range(0, len(sealed), 2000):
+        print("REPORT|" + sealed[start:start + 2000] + "|", flush=True)
 
 
 if __name__ == "__main__":
