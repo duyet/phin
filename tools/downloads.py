@@ -72,15 +72,20 @@ def sales_lines():
             yield json.dumps([frequency, date, why, [[*key, n] for key, n in sorted(units.items())]])
 
 
-for app in data("/v1/apps?limit=200") or []:
-    a = app["attributes"]
-    lines.append(f"{a['name']} | {a['bundleId']} | {app['id']}")
-    for request in data(f"/v1/apps/{app['id']}/analyticsReportRequests") or []:
-        lines.append(f"  reports: {request['attributes']}")
-        first_downloads(request["id"])
-lines.extend(sales_lines())
+def seal(text):
+    """Prints the text encrypted for REPORT_KEY."""
+    secret = Fernet.generate_key()
+    key = serialization.load_der_public_key(base64.b64decode(os.environ["REPORT_KEY"]))
+    wrapped = key.encrypt(secret, padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None))
+    print("REPORT " + base64.b64encode(wrapped).decode() + " " + Fernet(secret).encrypt(text.encode()).decode())
 
-secret = Fernet.generate_key()
-key = serialization.load_der_public_key(base64.b64decode(os.environ["REPORT_KEY"]))
-wrapped = key.encrypt(secret, padding.OAEP(padding.MGF1(hashes.SHA256()), hashes.SHA256(), None))
-print("REPORT " + base64.b64encode(wrapped).decode() + " " + Fernet(secret).encrypt("\n".join(lines).encode()).decode())
+
+if __name__ == "__main__":
+    for app in data("/v1/apps?limit=200") or []:
+        a = app["attributes"]
+        lines.append(f"{a['name']} | {a['bundleId']} | {app['id']}")
+        for request in data(f"/v1/apps/{app['id']}/analyticsReportRequests") or []:
+            lines.append(f"  reports: {request['attributes']}")
+            first_downloads(request["id"])
+    lines.extend(sales_lines())
+    seal("\n".join(lines))
