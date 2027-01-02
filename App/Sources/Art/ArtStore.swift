@@ -54,6 +54,9 @@ final class ArtStore {
         self.safeBottom = safeBottom
         typeScale = type
         frame = new
+        #if DEBUG
+        Meter.shared.reached("the words of the menu can be laid out")
+        #endif
 
         // A window that is being resized asks for many sizes in a row. Wait until it rests.
         if isReady {
@@ -61,11 +64,15 @@ final class ArtStore {
             guard !Task.isCancelled else { return }
         }
 
-        // The menu first, because that is what the player sees first.
+        // The menu goes first, because that is what the player sees first. The stage waits only
+        // for a free core, never for the main thread, which has the first layout to do.
         let density = scale * type
+        let stageDensity = scale * new.unit * new.q
+        let menuSize = Self.menuSize
         var menuPrints: [String: Print] = [:]
+        async let engraved = Self.engrave(stageEtchings(), density: stageDensity, priority: .medium)
         if density != menuDensity {
-            async let small = Self.engrave(glassEtchings(Self.menuSize), density: density)
+            async let small = Self.engrave(glassEtchings(menuSize), density: density)
             async let large = Self.engrave(glassEtchings(1), density: density)
             let (smallPrints, bigPrints) = await (small, large)
             guard !Task.isCancelled else { return }
@@ -75,9 +82,6 @@ final class ArtStore {
             heroes = [:]
         }
 
-        // The glasses are painted on the main thread. The other cores engrave the stage meanwhile.
-        let stageDensity = scale * new.unit * new.q
-        async let engraved = Self.engrave(stageEtchings(), density: stageDensity)
         if !menuPrints.isEmpty {
             #if DEBUG
             let started = Meter.now
@@ -95,17 +99,18 @@ final class ArtStore {
             portraits = painted
             #if DEBUG
             Meter.note(String(format: "painted %d drinks in %.1f ms, the first in %.1f ms", painted.count, Meter.ms(since: started), first ?? 0))
+            Meter.shared.reached("the menu has its glasses")
             #endif
         }
         paintedFor = size
         makeHero(for: next)
 
         let stage = await engraved
-        #if DEBUG
-        if CommandLine.arguments.contains("-compareEngraving") { await compareEngraving(stageEtchings(), density: stageDensity) }
-        #endif
         guard !Task.isCancelled, paintedFor == size else { return }
         prints = stage
+        #if DEBUG
+        Meter.shared.launchEnded()
+        #endif
     }
 
     /// The large glass beside the next order.
@@ -144,13 +149,15 @@ final class ArtStore {
     }
 
     /// `density` is the number of pixels for each unit of the page.
-    private nonisolated static func engrave(_ list: [Etching], density: CGFloat) async -> [String: Print] {
+    private nonisolated static func engrave(
+        _ list: [Etching], density: CGFloat, priority: TaskPriority = .userInitiated
+    ) async -> [String: Print] {
         #if DEBUG
         let start = Meter.now
         #endif
         return await withTaskGroup(of: Plate?.self) { group in
             for (index, etching) in list.enumerated() {
-                group.addTask(priority: .userInitiated) {
+                group.addTask(priority: priority) {
                     // Not worth finishing for a size that is already gone.
                     Task.isCancelled ? nil : plate(etching, seed: 101 + index * 7, density: density)
                 }

@@ -69,8 +69,9 @@ closures on one line with typed arguments, and no trailing closures. Keep that s
 A debug build writes its times to the log, under `net.duyet.phin`, and CI prints them: one
 line for each drawing of a cup (`drawing pour now: ...`), and one for each set of engravings
 (`engraving 35 pictures ...`). `Meter.swift` explains the numbers. Runs differ too much to
-compare, so two launch arguments time two ways in one run: `-compareDrawing` and
-`-compareEngraving`.
+compare, so the launch argument `-compareDrawing` times two ways to draw in one run: with
+`-autoplay` it makes four cups in which they take turns. `MainThreadWatch.swift` looks at the
+main thread and names what held it at launch and in any gap of more than a second.
 
 ## Continuous integration
 

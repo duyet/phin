@@ -74,8 +74,7 @@ final class SmokeTests: XCTestCase {
 
     /// The screens that the other two do not reach.
     func testOwnDrinkAndSettings() throws {
-        // Also times two ways to fill an engraving, before the game is ready.
-        launch(["-freshStart", "-autoplay", "-compareEngraving"])
+        launch(["-freshStart", "-autoplay"])
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 20))
         pause(1)
@@ -110,8 +109,7 @@ final class SmokeTests: XCTestCase {
         picture("vi-1-settings")
 
         app.terminate()
-        // Also times the old and the new way to draw a cup, a moment each.
-        launch(["-unlockAll", "-autoplay", "-compareDrawing"])
+        launch(["-unlockAll", "-autoplay"])
         XCTAssertTrue(app.buttons["Cài đặt"].exists)
         picture("vi-2-menu")
         app.buttons["next-order"].tap()
@@ -127,6 +125,16 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["next"].waitForExistence(timeout: 90))
         pause(1)
         picture("vi-6-served")
+    }
+
+    /// Times the old and the new way to draw a cup. The app makes four cups by itself and then
+    /// says so. Nothing is asked of it meanwhile, because every question takes time from a frame.
+    /// Delete it together with StageBefore.swift.
+    func testCompareDrawing() throws {
+        let compared = XCTDarwinNotificationExpectation(notificationName: "net.duyet.phin.compared")
+        launch(["-freshStart", "-autoplay", "-compareDrawing"])
+        app.buttons["next-order"].tap()
+        wait(for: [compared], timeout: 300)
     }
 
     // MARK: Helpers
