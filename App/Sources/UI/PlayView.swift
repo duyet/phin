@@ -68,7 +68,10 @@ struct PlayView: View {
         if let speaker = result.speaker { words.append(speaker) }
         words.append(result.comment)
         if let waiting = result.waiting { words.append(waiting) }
+        if result.sealed { words.append(say("A gold seal, for a perfect cup")) }
+        if result.stamped { words.append(say("Cup of the day. Your calendar is stamped.")) }
         if let unlocked = result.unlocked { words.append(say("New on the menu: %1", unlocked.name)) }
+        if result.completes { words.append(say("Every drink, every star. The menu is yours.")) }
         AccessibilityNotification.Announcement(AttributedString(words.joined(separator: ". "))).post()
     }
 
